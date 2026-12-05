@@ -110,6 +110,8 @@ button.profile-block:hover, button.profile-block.active { border-color: rgba(166
 .profile-tab.is-active { background: var(--panel-2); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
 .profile-tab-count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #232933; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .organizer-event-tabs .profile-tab { min-width: 0; }
+.event-management-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+.event-management-actions button { min-height: 42px; }
 .organizer-event-tabs .profile-tab svg { flex-shrink: 0; }
 @media (max-width: 560px) {
   .organizer-event-tabs { flex-direction: column; }

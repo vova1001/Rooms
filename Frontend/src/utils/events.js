@@ -67,13 +67,15 @@ export function maskEventDateTime(text, caret, previous = '', inputType = '') {
 }
 
 export function buildCreateEventPayload(fields, now = Date.now()) {
+  return buildEventPayload(fields, parseEventLocalDateTime(fields.start), parseEventLocalDateTime(fields.end), now);
+}
+
+export function buildEventPayload(fields, start, end, now = Date.now()) {
   const title = fields.title.trim();
   const description = fields.description.trim();
   if (!title || [...title].length > 200) throw new Error('Название — от 1 до 200 символов.');
   if ([...description].length > 2000) throw new Error('Описание — не больше 2000 символов.');
-  const start = parseEventLocalDateTime(fields.start);
-  const end = parseEventLocalDateTime(fields.end);
-  if (!start || !end) {
+  if (!start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
     throw new Error('Укажите корректные начало и окончание: ДД.ММ.ГГГГ ЧЧ:ММ.');
   }
   if (start.getTime() <= now) throw new Error('Начало мероприятия должно быть в будущем.');

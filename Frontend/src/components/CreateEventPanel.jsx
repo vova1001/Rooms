@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { CalendarPlus, X } from 'lucide-react';
 import { buildCreateEventPayload } from '../utils/events';
 import EventDateTimeField from './EventDateTimeField';
+import { eventToFormFields, buildEditedEventPayload } from '../utils/eventEditing';
 
-export default function CreateEventPanel({ room, onClose, onSubmit, saving, error }) {
+export default function CreateEventPanel({ room, onClose, onSubmit, saving, error, initialEvent }) {
   const dialog = useRef(null);
-  const [fields, setFields] = useState({ title: '', description: '', start: '', end: '', isFree: true, price: '', capacity: '0' });
+  const [fields, setFields] = useState(() => eventToFormFields(initialEvent));
   const [validation, setValidation] = useState('');
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   useEffect(() => {
@@ -18,14 +19,14 @@ export default function CreateEventPanel({ room, onClose, onSubmit, saving, erro
     event.preventDefault();
     if (saving) return;
     let payload;
-    try { payload = buildCreateEventPayload(fields); }
+    try { payload = initialEvent ? buildEditedEventPayload(fields, initialEvent) : buildCreateEventPayload(fields); }
     catch (err) { setValidation(err.message); return; }
     await onSubmit(payload);
   }
   return (
     <dialog ref={dialog} className="create-panel create-event-dialog" aria-labelledby="create-event-title" onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}>
       <button className="icon-button panel-close" type="button" aria-label="Закрыть форму" disabled={saving} onClick={onClose}><X size={20} /></button>
-      <span className="eyebrow">Новая встреча</span><h2 id="create-event-title">Создать мероприятие</h2>
+      <span className="eyebrow">{initialEvent ? 'Настройки встречи' : 'Новая встреча'}</span><h2 id="create-event-title">{initialEvent ? 'Изменить мероприятие' : 'Создать мероприятие'}</h2>
       <p>Комната «{room.name}». Время указано в часовом поясе {timeZone}.</p>
       <form onSubmit={submit} noValidate>
         <label htmlFor="event-title">Название</label>
@@ -45,7 +46,7 @@ export default function CreateEventPanel({ room, onClose, onSubmit, saving, erro
         <label htmlFor="event-capacity">Количество мест</label><input id="event-capacity" type="number" min="0" max="1000" step="1" value={fields.capacity} onChange={(event) => change('capacity', event.target.value.replace(/^0+(?=\d)/, ''))} disabled={saving} />
         <small className="event-form-hint">0 — без ограничений.</small>
         {(validation || error) && <div className="error-message" role="alert">{validation || error}</div>}
-        <button className="primary-button full" type="submit" disabled={saving}><CalendarPlus size={18} />{saving ? 'Создаём…' : 'Создать мероприятие'}</button>
+        <button className="primary-button full" type="submit" disabled={saving}><CalendarPlus size={18} />{saving ? 'Сохраняем…' : initialEvent ? 'Сохранить изменения' : 'Создать мероприятие'}</button>
       </form>
     </dialog>
   );
