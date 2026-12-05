@@ -58,6 +58,77 @@ func (h *PartHandler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *PartHandler) UpdateEvent(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(UserIDContextKey).(uuid.UUID)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	eventID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "invalid event id", http.StatusBadRequest)
+		return
+	}
+
+	var req m.CreateEventReq
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	event, err := h.service.UpdateEvent(r.Context(), eventID, userID, req)
+	if err != nil {
+		if errors.Is(err, service.ErrValidation) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if errors.Is(err, repository.ErrEventNotFound) {
+			http.Error(w, "event not found", http.StatusNotFound)
+			return
+		}
+		if errors.Is(err, repository.ErrEventStarted) {
+			http.Error(w, "event already started", http.StatusConflict)
+			return
+		}
+		log.Printf("update event: %v", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err = json.NewEncoder(w).Encode(event); err != nil {
+		log.Printf("encode event: %v", err)
+		return
+	}
+}
+
+func (h *PartHandler) DeleteEvent(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(UserIDContextKey).(uuid.UUID)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	eventID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "invalid event id", http.StatusBadRequest)
+		return
+	}
+
+	if err = h.service.DeleteEvent(r.Context(), eventID, userID); err != nil {
+		if errors.Is(err, repository.ErrEventNotFound) {
+			http.Error(w, "event not found", http.StatusNotFound)
+			return
+		}
+		log.Printf("delete event: %v", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *PartHandler) ListEvents(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 

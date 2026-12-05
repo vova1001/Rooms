@@ -18,6 +18,7 @@ import (
 	s "backend/api_server/internal/service/session"
 	sharedGetAuthS "backend/shared/getAuthSession"
 	d "backend/shared/postgre"
+	sharedRepoUsers "backend/shared/users"
 
 	"github.com/redis/go-redis/v9"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"

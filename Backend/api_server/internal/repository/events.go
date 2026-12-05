@@ -39,6 +39,64 @@ func (r *PartRepo) CreateEvent(ctx context.Context, req m.CreateEventReq) (m.Eve
 	return ev, nil
 }
 
+func (r *PartRepo) UpdateEvent(ctx context.Context, eventID, ownerID uuid.UUID, req m.CreateEventReq) (m.Event, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return m.Event{}, fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	var startsAt time.Time
+	err = tx.QueryRowContext(ctx, `
+		SELECT e.starts_at
+		FROM events e
+		JOIN rooms r ON r.id = e.room_id
+		WHERE e.id = $1 AND r.owner_id = $2 AND e.status = 'active'
+		FOR UPDATE OF e`, eventID, ownerID).Scan(&startsAt)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return m.Event{}, ErrEventNotFound
+		}
+		return m.Event{}, fmt.Errorf("lock event: %w", err)
+	}
+	if !startsAt.After(time.Now()) {
+		return m.Event{}, ErrEventStarted
+	}
+
+	var ev m.Event
+	err = tx.QueryRowContext(ctx, `
+		UPDATE events
+		SET title = $2, description = $3, starts_at = $4, ends_at = $5, price_minor = $6, capacity = $7
+		WHERE id = $1
+		RETURNING id, room_id, creator_id, title, description, starts_at, ends_at, price_minor, currency, capacity, status, created_at`,
+		eventID, req.Title, req.Description, req.StartsAt, req.EndsAt, req.PriceMinor, req.Capacity,
+	).Scan(&ev.ID, &ev.RoomID, &ev.CreatorID, &ev.Title, &ev.Description,
+		&ev.StartsAt, &ev.EndsAt, &ev.PriceMinor, &ev.Currency, &ev.Capacity, &ev.Status, &ev.CreatedAt)
+	if err != nil {
+		return m.Event{}, fmt.Errorf("update event: %w", err)
+	}
+
+	if err = tx.Commit(); err != nil {
+		return m.Event{}, fmt.Errorf("commit: %w", err)
+	}
+	ev.IsFree = ev.PriceMinor == 0
+	return ev, nil
+}
+
+func (r *PartRepo) DeleteEvent(ctx context.Context, eventID, ownerID uuid.UUID) error {
+	res, err := r.db.ExecContext(ctx, `
+		DELETE FROM events e
+		USING rooms r
+		WHERE e.id = $1 AND r.id = e.room_id AND r.owner_id = $2`, eventID, ownerID)
+	if err != nil {
+		return fmt.Errorf("delete event: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrEventNotFound
+	}
+	return nil
+}
+
 func (r *PartRepo) ListEvents(ctx context.Context, dayStart, dayEnd time.Time, roomID uuid.NullUUID) ([]m.EventItem, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT e.id, e.title, e.description, e.starts_at, e.ends_at,

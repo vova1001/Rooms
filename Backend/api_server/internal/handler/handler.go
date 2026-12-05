@@ -43,6 +43,8 @@ func (h *PartHandler) RegisterRoutes(r *http.ServeMux) {
 	r.Handle("GET /profile/events", h.MiddlAuth(http.HandlerFunc(h.GetMyEvents)))
 	r.Handle("PATCH /profile", h.MiddlAuth(http.HandlerFunc(h.ChangeProfile)))
 	r.Handle("GET /events", h.MiddlAuth(http.HandlerFunc(h.ListEvents)))
+	r.Handle("PATCH /events/{id}", h.MiddlAuth(http.HandlerFunc(h.UpdateEvent)))
+	r.Handle("DELETE /events/{id}", h.MiddlAuth(http.HandlerFunc(h.DeleteEvent)))
 	r.Handle("POST /events/{id}/join", h.MiddlAuth(http.HandlerFunc(h.JoinEvent)))
 	r.Handle("PATCH /bookings/{id}", h.MiddlAuth(http.HandlerFunc(h.DecideBooking)))
 	r.Handle("POST /rooms/{id}/events", h.MiddlAuth(http.HandlerFunc(h.CreateEvent)))

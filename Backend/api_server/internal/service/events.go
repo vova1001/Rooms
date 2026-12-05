@@ -13,42 +13,59 @@ import (
 )
 
 func (s *PartService) CreateEvent(ctx context.Context, req m.CreateEventReq) (m.Event, error) {
+	if err := prepareEvent(&req); err != nil {
+		return m.Event{}, err
+	}
+	return s.repo.CreateEvent(ctx, req)
+}
+
+func (s *PartService) UpdateEvent(ctx context.Context, eventID, ownerID uuid.UUID, req m.CreateEventReq) (m.Event, error) {
+	if err := prepareEvent(&req); err != nil {
+		return m.Event{}, err
+	}
+	return s.repo.UpdateEvent(ctx, eventID, ownerID, req)
+}
+
+func (s *PartService) DeleteEvent(ctx context.Context, eventID, ownerID uuid.UUID) error {
+	return s.repo.DeleteEvent(ctx, eventID, ownerID)
+}
+
+func prepareEvent(req *m.CreateEventReq) error {
 	req.Title = strings.TrimSpace(req.Title)
 	req.Description = strings.TrimSpace(req.Description)
 
 	if n := utf8.RuneCountInString(req.Title); n == 0 || n > 200 {
-		return m.Event{}, fmt.Errorf("%w: title must be 1-200 characters", ErrValidation)
+		return fmt.Errorf("%w: title must be 1-200 characters", ErrValidation)
 	}
 	if utf8.RuneCountInString(req.Description) > 2000 {
-		return m.Event{}, fmt.Errorf("%w: description must be at most 2000 characters", ErrValidation)
+		return fmt.Errorf("%w: description must be at most 2000 characters", ErrValidation)
 	}
 	if req.StartsAt.IsZero() || req.EndsAt.IsZero() {
-		return m.Event{}, fmt.Errorf("%w: starts_at and ends_at are required", ErrValidation)
+		return fmt.Errorf("%w: starts_at and ends_at are required", ErrValidation)
 	}
 	if req.StartsAt.Before(time.Now()) {
-		return m.Event{}, fmt.Errorf("%w: starts_at must be in the future", ErrValidation)
+		return fmt.Errorf("%w: starts_at must be in the future", ErrValidation)
 	}
 	if !req.EndsAt.After(req.StartsAt) {
-		return m.Event{}, fmt.Errorf("%w: ends_at must be after starts_at", ErrValidation)
+		return fmt.Errorf("%w: ends_at must be after starts_at", ErrValidation)
 	}
 	if req.EndsAt.Sub(req.StartsAt) > 12*time.Hour {
-		return m.Event{}, fmt.Errorf("%w: event can last at most 12 hours", ErrValidation)
+		return fmt.Errorf("%w: event can last at most 12 hours", ErrValidation)
 	}
 
 	if req.IsFree {
 		req.PriceMinor = 0
 	} else if req.PriceMinor <= 0 || req.PriceMinor > 100_000_000 {
-		return m.Event{}, fmt.Errorf("%w: price_minor must be between 1 and 100000000 for a paid event", ErrValidation)
+		return fmt.Errorf("%w: price_minor must be between 1 and 100000000 for a paid event", ErrValidation)
 	}
 
 	if req.Capacity < 0 || req.Capacity > 1000 {
-		return m.Event{}, fmt.Errorf("%w: capacity must be between 0 and 1000 (0 = unlimited)", ErrValidation)
+		return fmt.Errorf("%w: capacity must be between 0 and 1000 (0 = unlimited)", ErrValidation)
 	}
 
 	req.StartsAt = req.StartsAt.UTC()
 	req.EndsAt = req.EndsAt.UTC()
-
-	return s.repo.CreateEvent(ctx, req)
+	return nil
 }
 
 func (s *PartService) ListEvents(ctx context.Context, date, timeZone, roomID string) ([]m.EventItem, error) {
