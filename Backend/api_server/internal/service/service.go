@@ -33,6 +33,14 @@ type PartService struct {
 
 var ErrValidation = errors.New("validation error")
 
+type RateLimitError struct {
+	RetryAfter time.Duration
+}
+
+func (e *RateLimitError) Error() string {
+	return "too many requests"
+}
+
 func NewService(repo *repo.PartRepo, otp *otp.Service, otpRepo otp.OTPRepository, sender email.Sender, sessions *session.Service, limiter RateLimiter, sharedRepoUsers *sharedRepoUsers.RepositoryUser) *PartService {
 	return &PartService{repo: repo, otpRepo: otpRepo, sender: sender, otp: otp, sessions: sessions, limmiter: limiter, sharedRepoUsers: sharedRepoUsers}
 }
@@ -94,22 +102,22 @@ func (s *PartService) SendCodeFromEmail(ctx context.Context, sec m.SendEmailCode
 		return fmt.Errorf("err validate email: %w", err)
 	}
 
-	allowedIp, err := s.limmiter.AllowByIp(ctx, sec.IP)
+	allowedIp, retryAfter, err := s.limmiter.AllowByIp(ctx, sec.IP)
 	if err != nil {
 		return fmt.Errorf("err limit Ip:%w", err)
 	}
 
 	if !allowedIp {
-		return fmt.Errorf("TooManyRequestIp")
+		return &RateLimitError{RetryAfter: retryAfter}
 	}
 
-	allowedEmail, err := s.limmiter.AllowByEmail(ctx, email)
+	allowedEmail, retryAfter, err := s.limmiter.AllowByEmail(ctx, email)
 	if err != nil {
 		return fmt.Errorf("err limit Emailt:%w", err)
 	}
 
 	if !allowedEmail {
-		return fmt.Errorf("TooManyRequestEmail")
+		return &RateLimitError{RetryAfter: retryAfter}
 	}
 
 	code, err := s.otp.Generate()

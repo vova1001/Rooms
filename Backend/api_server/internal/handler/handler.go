@@ -3,9 +3,12 @@ package internal
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
+	"math"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -315,6 +318,25 @@ func (h *PartHandler) SendCode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err = h.service.SendCodeFromEmail(r.Context(), sec); err != nil {
+		var rateLimitErr *service.RateLimitError
+		if errors.As(err, &rateLimitErr) {
+			retryAfter := int(math.Ceil(rateLimitErr.RetryAfter.Seconds()))
+			if retryAfter < 1 {
+				retryAfter = 1
+			}
+			retryAfterMinutes := (retryAfter + 59) / 60
+
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			w.WriteHeader(http.StatusTooManyRequests)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"error":       "too_many_requests",
+				"message":     fmt.Sprintf("Слишком много запросов. Повторите через %d минут.", retryAfterMinutes),
+				"retry_after": retryAfter,
+			})
+			return
+		}
+
 		log.Printf("SendCodeFromEmail error: %v", err)
 
 		http.Error(

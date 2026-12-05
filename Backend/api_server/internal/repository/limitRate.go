@@ -48,32 +48,46 @@ func (r *PartRepo) AllowVerifyByEmail(ctx context.Context, email string) (bool, 
 	return count <= VerifyLimit, nil
 }
 
-func (r *PartRepo) AllowByIp(ctx context.Context, rawIp string) (bool, error) {
+func (r *PartRepo) AllowByIp(ctx context.Context, rawIp string) (bool, time.Duration, error) {
 	ip, err := normalizeIP(rawIp)
 	if err != nil {
-		return false, err
+		return false, 0, err
 	}
 	key := buildIPRateLimitKey(ip, r.keySecret)
 
 	count, err := incrRateLimitScript.Run(ctx, r.rdb, []string{key}, IpKD.Milliseconds()).Int64()
 
 	if err != nil {
-		return false, fmt.Errorf("execute IP rate limit script: %w", err)
+		return false, 0, fmt.Errorf("execute IP rate limit script: %w", err)
+	}
+	if count > IpLimit {
+		retryAfter, err := r.rdb.PTTL(ctx, key).Result()
+		if err != nil {
+			return false, 0, fmt.Errorf("get IP rate limit TTL: %w", err)
+		}
+		return false, retryAfter, nil
 	}
 
-	return count <= IpLimit, nil
+	return true, 0, nil
 
 }
 
-func (r *PartRepo) AllowByEmail(ctx context.Context, email string) (bool, error) {
+func (r *PartRepo) AllowByEmail(ctx context.Context, email string) (bool, time.Duration, error) {
 	key := buildEmailRateLimitKey(email, r.keySecret)
 
 	count, err := incrRateLimitScript.Run(ctx, r.rdb, []string{key}, EmailKD.Milliseconds()).Int64()
 	if err != nil {
-		return false, fmt.Errorf("execute Email rate limit script: %w", err)
+		return false, 0, fmt.Errorf("execute Email rate limit script: %w", err)
+	}
+	if count > EmailLimit {
+		retryAfter, err := r.rdb.PTTL(ctx, key).Result()
+		if err != nil {
+			return false, 0, fmt.Errorf("get Email rate limit TTL: %w", err)
+		}
+		return false, retryAfter, nil
 	}
 
-	return count <= EmailLimit, nil
+	return true, 0, nil
 }
 
 func normalizeIP(rawIP string) (string, error) {
