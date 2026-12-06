@@ -95,6 +95,12 @@
 .create-event-dialog input[type='datetime-local'] { color-scheme: dark; min-width: 0; }
 .event-form-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .event-form-columns > div { display: grid; gap: 10px; min-width: 0; }
+.event-duration-field { min-width: 0; margin: 0; padding: 0; border: 0; align-self: start; }
+.event-duration-field legend { margin-bottom: 10px; padding: 0; color: #c3c9d3; font-size: 13px; font-weight: 700; }
+.event-duration-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.event-duration-inputs label { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); }
+.event-duration-inputs input { min-width: 0; }
+.event-end-preview { margin: 0; overflow-wrap: anywhere; }
 .event-form-hint { color: var(--muted); line-height: 1.6; }
 .event-price-choice { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; min-width: 0; padding: 6px; border: 1px solid var(--border); border-radius: 13px; background: #0d1015; }
 .event-price-choice legend { padding: 0 5px; color: var(--muted); font-size: 13px; }

@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarPlus, X } from 'lucide-react';
-import { buildCreateEventPayload, MAX_EVENT_DURATION_MS, parseEventLocalDateTime } from '../utils/events';
+import { buildCreateEventPayload, MAX_EVENT_DURATION_MS } from '../utils/events';
 import EventDateTimeField from './EventDateTimeField';
-import { eventToFormFields, buildEditedEventPayload } from '../utils/eventEditing';
+import { eventToFormFields, buildEditedEventPayload, getEventFormTiming } from '../utils/eventEditing';
 
 export default function CreateEventPanel({ room, onClose, onSubmit, saving, error, initialEvent }) {
   const dialog = useRef(null);
   const [fields, setFields] = useState(() => eventToFormFields(initialEvent));
   const [validation, setValidation] = useState('');
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const originalStart = initialEvent ? eventToFormFields(initialEvent).start : null;
-  const start = initialEvent && fields.start === originalStart ? new Date(initialEvent.starts_at) : parseEventLocalDateTime(fields.start);
-  const startTime = start && Number.isFinite(start.getTime()) ? start.getTime() : undefined;
+  let endPreview = '';
+  try {
+    const { end } = getEventFormTiming(fields, initialEvent);
+    if (end && Number.isFinite(end.getTime())) {
+      endPreview = end.toLocaleString('ru-RU', { timeZone, dateStyle: 'long', timeStyle: 'short' });
+    }
+  } catch {}
   useEffect(() => {
     const element = dialog.current;
     element.showModal();
@@ -38,9 +42,16 @@ export default function CreateEventPanel({ room, onClose, onSubmit, saving, erro
         <textarea id="event-description" rows={3} value={fields.description} onChange={(event) => change('description', event.target.value)} placeholder="Что будем обсуждать?" disabled={saving} />
         <div className="event-form-columns">
           <EventDateTimeField id="event-start" label="Начало" value={fields.start} onChange={(value) => change('start', value)} disabled={saving} />
-          <EventDateTimeField id="event-end" label="Окончание" value={fields.end} onChange={(value) => change('end', value)} disabled={saving} minTime={startTime === undefined ? undefined : startTime + 1} maxTime={startTime === undefined ? undefined : startTime + MAX_EVENT_DURATION_MS} originalTime={initialEvent?.ends_at} />
+          <fieldset className="event-duration-field" disabled={saving} aria-describedby="event-duration-hint">
+            <legend>Продолжительность</legend>
+            <div className="event-duration-inputs">
+              <label><input id="event-duration-hours" type="number" inputMode="numeric" min="0" max={MAX_EVENT_DURATION_MS / 3600000} step="1" value={fields.durationHours} onChange={(event) => change('durationHours', event.target.value.replace(/^0+(?=\d)/, ''))} aria-label="Продолжительность: часы" /><span>ч</span></label>
+              <label><input id="event-duration-minutes" type="number" inputMode="numeric" min="0" max="59" step="1" value={fields.durationMinutes} onChange={(event) => change('durationMinutes', event.target.value.replace(/^0+(?=\d)/, ''))} aria-label="Продолжительность: минуты" /><span>мин</span></label>
+            </div>
+          </fieldset>
         </div>
-        <small className="event-form-hint">До 12 часов, в том числе с переходом на следующий день.</small>
+        <small id="event-duration-hint" className="event-form-hint">Продолжительность можно выбрать до 12 часов включительно.</small>
+        {endPreview && <p className="event-form-hint event-end-preview" role="status">Окончание: {endPreview}</p>}
         <fieldset className="event-price-choice" disabled={saving}><legend>Участие</legend>
           <label><input type="radio" name="event-payment" checked={fields.isFree} onChange={() => change('isFree', true)} /><span>Бесплатное</span></label>
           <label><input type="radio" name="event-payment" checked={!fields.isFree} onChange={() => change('isFree', false)} /><span>Платное</span></label>

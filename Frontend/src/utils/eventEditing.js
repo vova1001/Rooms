@@ -1,4 +1,4 @@
-import { buildEventPayload, parseEventLocalDateTime } from './events.js';
+import { buildEventPayload, getEventEnd, parseEventLocalDateTime } from './events.js';
 
 function localDateTime(value) {
   const date = new Date(value);
@@ -8,10 +8,11 @@ function localDateTime(value) {
 }
 
 export function eventToFormFields(event) {
-  if (!event) return { title: '', description: '', start: '', end: '', isFree: true, price: '', capacity: '0' };
+  if (!event) return { title: '', description: '', start: '', durationHours: '1', durationMinutes: '0', isFree: true, price: '', capacity: '0' };
+  const duration = Math.ceil((Date.parse(event.ends_at) - Date.parse(event.starts_at)) / 60000);
   return {
     title: event.title, description: event.description || '',
-    start: localDateTime(event.starts_at), end: localDateTime(event.ends_at),
+    start: localDateTime(event.starts_at), durationHours: String(Math.floor(duration / 60)), durationMinutes: String(duration % 60),
     isFree: event.is_free, price: (event.price_minor / 100).toFixed(2), capacity: String(event.capacity),
   };
 }
@@ -22,10 +23,13 @@ export function validateEditedCapacity(payload, event) {
   }
 }
 
+export function getEventFormTiming(fields, event) {
+  const start = event && fields.start === localDateTime(event.starts_at) ? new Date(event.starts_at) : parseEventLocalDateTime(fields.start);
+  return { start, end: getEventEnd(start, fields, event) };
+}
+
 export function buildEditedEventPayload(fields, event, now = Date.now()) {
-  const original = eventToFormFields(event);
-  const start = fields.start === original.start ? new Date(event.starts_at) : parseEventLocalDateTime(fields.start);
-  const end = fields.end === original.end ? new Date(event.ends_at) : parseEventLocalDateTime(fields.end);
+  const { start, end } = getEventFormTiming(fields, event);
   const payload = buildEventPayload(fields, start, end, now);
   validateEditedCapacity(payload, event);
   return payload;

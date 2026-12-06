@@ -7,31 +7,25 @@ const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${p
 const localDateTime = (date) => `${dateKey(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 const MINUTE_MS = 60000;
 
-export default function EventDateTimeField({ id, label, value, onChange, disabled, minTime, maxTime, originalTime }) {
+export default function EventDateTimeField({ id, label, value, onChange, disabled }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [now, setNow] = useState(Date.now);
-  const minimum = Math.max(Math.floor(now / MINUTE_MS) * MINUTE_MS + MINUTE_MS, minTime ?? -Infinity);
-  const maximum = maxTime ?? Infinity;
-  function resolveDateTime(next) {
-    const original = originalTime ? new Date(originalTime) : null;
-    return original && next === localDateTime(original) ? original : parseEventLocalDateTime(next);
-  }
+  const minimum = Math.floor(now / MINUTE_MS) * MINUTE_MS + MINUTE_MS;
   function firstAvailable(from, to) {
-    let first = Math.ceil(Math.max(from, minimum) / MINUTE_MS) * MINUTE_MS;
-    if (!available(localDateTime(new Date(first)))) first += MINUTE_MS;
-    return first <= Math.min(to, maximum) ? first : null;
+    const first = Math.ceil(Math.max(from, minimum) / MINUTE_MS) * MINUTE_MS;
+    return first <= to ? first : null;
   }
   function available(next, currentTime = now) {
-    const timestamp = resolveDateTime(next)?.getTime();
-    return timestamp !== undefined && timestamp > currentTime && timestamp >= (minTime ?? -Infinity) && timestamp <= maximum;
+    const timestamp = parseEventLocalDateTime(next)?.getTime();
+    return timestamp !== undefined && timestamp > currentTime;
   }
   function chooseInterval(from, to, preferred) {
     const first = firstAvailable(from, to);
     if (first === null) return;
-    const timestamp = resolveDateTime(preferred)?.getTime();
-    const selected = timestamp >= Math.max(from, minimum) && timestamp <= Math.min(to, maximum) ? timestamp : first;
+    const timestamp = parseEventLocalDateTime(preferred)?.getTime();
+    const selected = timestamp >= Math.max(from, minimum) && timestamp <= to ? timestamp : first;
     setDraft(localDateTime(new Date(selected)));
   }
   function chooseDay(day) {
@@ -91,12 +85,10 @@ export default function EventDateTimeField({ id, label, value, onChange, disable
     if (open) { setOpen(false); return; }
     const currentTime = Date.now();
     setNow(currentTime);
-    const first = Math.ceil(Math.max(currentTime + 1, minTime ?? -Infinity) / MINUTE_MS) * MINUTE_MS;
+    const first = Math.ceil((currentTime + 1) / MINUTE_MS) * MINUTE_MS;
     const valid = parseEventLocalDateTime(value);
     const preferred = valid || new Date(`${dateKey(new Date(first))}T18:00`);
-    const timestamp = Math.floor(Math.min(Math.max(preferred.getTime(), first), maximum) / MINUTE_MS) * MINUTE_MS;
-    let initial = new Date(timestamp);
-    if (!available(localDateTime(initial), currentTime)) initial = new Date(firstAvailable(first, maximum) ?? first);
+    const initial = new Date(Math.max(preferred.getTime(), first));
     setDraft(localDateTime(initial));
     setMonth(new Date(initial.getFullYear(), initial.getMonth(), 1));
     setOpen(true);
