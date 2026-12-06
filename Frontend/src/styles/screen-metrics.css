@@ -1,0 +1,178 @@
+/* ===========================
+   Screen share live metrics
+=========================== */
+
+.screen-metrics {
+  position: absolute;
+  z-index: 4;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  max-width: calc(100% - 28px);
+  min-height: 42px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 12px;
+  background: rgba(8, 10, 14, .78);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .34);
+  color: #f4f7fb;
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  pointer-events: none;
+  opacity: .82;
+  transform: translateY(2px);
+  transition: opacity .2s ease, transform .2s ease, border-color .2s ease;
+  font-variant-numeric: tabular-nums;
+}
+
+.screen-metrics.is-ready {
+  opacity: 1;
+  transform: translateY(0);
+  border-color: rgba(166, 255, 98, .14);
+}
+
+.screen-metrics-live {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-right: 1px solid rgba(255, 255, 255, .08);
+  color: rgba(255, 255, 255, .7);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .09em;
+}
+
+.screen-metrics-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px rgba(166, 255, 98, .09), 0 0 12px rgba(166, 255, 98, .35);
+}
+
+.screen-metrics.is-ready .screen-metrics-dot {
+  animation: screenMetricsPulse 1.8s ease-in-out infinite;
+}
+
+.screen-metric {
+  min-width: 72px;
+  display: grid;
+  gap: 3px;
+  padding: 7px 11px 6px;
+  border-right: 1px solid rgba(255, 255, 255, .065);
+}
+
+.screen-metric:last-child {
+  border-right: 0;
+}
+
+.screen-metric span {
+  color: rgba(255, 255, 255, .42);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .08em;
+}
+
+.screen-metric strong {
+  white-space: nowrap;
+  color: rgba(255, 255, 255, .94);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+.screen-share-stage:fullscreen .screen-metrics {
+  right: 18px;
+  bottom: 18px;
+}
+
+@keyframes screenMetricsPulse {
+  0%, 100% { opacity: .65; transform: scale(.9); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+@media (max-width: 900px) {
+  .screen-metrics {
+    right: 10px;
+    bottom: 10px;
+    border-radius: 10px;
+  }
+
+  .screen-metrics-live {
+    padding: 0 9px;
+  }
+
+  .screen-metric {
+    min-width: 64px;
+    padding: 7px 9px 6px;
+  }
+
+  .screen-metric-secondary {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .screen-metrics-live {
+    display: none;
+  }
+
+  .screen-metric {
+    min-width: 60px;
+  }
+}
+
+/* Собственная демонстрация: статистика всегда видна, даже когда пользователь
+   смотрит экран другого участника или свернул собственный preview. */
+.self-screen-metrics-panel {
+  position: absolute;
+  z-index: 8;
+  left: 18px;
+  bottom: 18px;
+  max-width: calc(100% - 36px);
+  pointer-events: none;
+}
+
+.self-screen-metrics-panel .screen-metrics {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  max-width: 100%;
+  border-color: rgba(166, 255, 98, .22);
+  background: rgba(8, 10, 14, .88);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .4), 0 0 0 1px rgba(166, 255, 98, .035);
+}
+
+.screen-metrics-auto {
+  margin-left: 2px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  background: rgba(166, 255, 98, .1);
+  color: var(--accent);
+  font-style: normal;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .06em;
+}
+
+.screen-metrics.is-compact .screen-metric-secondary {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .self-screen-metrics-panel {
+    left: 10px;
+    bottom: 10px;
+    max-width: calc(100% - 20px);
+  }
+
+  .screen-metrics.is-compact .screen-metrics-live {
+    display: inline-flex;
+  }
+}

@@ -1,0 +1,357 @@
+/* ===========================
+   Screen sharing layout
+=========================== */
+
+.stage-sharing {
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 270px);
+  gap: 20px;
+  align-items: stretch;
+  padding-top: 30px;
+  padding-bottom: 115px;
+  transition:
+    grid-template-columns .32s ease,
+    gap .32s ease;
+}
+
+.stage-sharing .participant-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-height: 760px;
+  overflow-y: auto;
+  padding-right: 4px;
+  align-self: stretch;
+}
+
+.stage-sharing .participant-card {
+  min-height: 102px;
+  padding: 14px;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  border-radius: 16px;
+  animation: participantCompact .3s ease;
+}
+
+.stage-sharing .participant-card .avatar-lg {
+  width: 48px;
+  height: 48px;
+  font-size: 14px;
+}
+
+.stage-sharing .participant-card > div {
+  text-align: left;
+}
+
+.stage-sharing .share-indicator {
+  justify-self: start;
+}
+
+.stage-sharing .participant-status {
+  right: 10px;
+  top: 10px;
+}
+
+/* ===========================
+   Screen share player
+=========================== */
+
+.screen-share-stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 320px;
+  max-height: 760px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: #06080c;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .38);
+  animation: screenShareAppear .32s ease;
+  /* Высота не задаётся напрямую в vh (это не учитывало реальную высоту
+     хедера и плавающей нижней панели и обрезало низ демки за ней) —
+     блок просто растягивается на всю доступную высоту грид-ячейки,
+     которая уже корректно посчитана браузером с учётом отступа под панель. */
+  align-self: stretch;
+}
+
+.screen-share-content {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(
+      circle at 50% 20%,
+      rgba(166, 255, 98, .045),
+      transparent 40%
+    ),
+    #06080c;
+}
+
+.screen-share-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #06080c;
+}
+
+.screen-share-toolbar {
+  position: absolute;
+  z-index: 3;
+  top: 13px;
+  left: 13px;
+  right: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.screen-share-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 11px;
+  background: rgba(10, 12, 16, .76);
+  color: rgba(255, 255, 255, .88);
+  font-size: 12px;
+  font-weight: 700;
+  backdrop-filter: blur(13px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, .2);
+}
+
+.screen-fullscreen-button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 12px;
+  background: rgba(10, 12, 16, .8);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  cursor: pointer;
+  backdrop-filter: blur(13px);
+  transition:
+    transform .18s ease,
+    background .18s ease,
+    border-color .18s ease;
+}
+
+.screen-fullscreen-button:hover {
+  transform: scale(1.06);
+  background: rgba(37, 43, 53, .94);
+  border-color: rgba(255, 255, 255, .22);
+}
+
+.screen-fullscreen-button:focus-visible {
+  outline: 2px solid rgba(166, 255, 98, .8);
+  outline-offset: 3px;
+}
+
+.screen-share-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.screen-close-button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 12px;
+  background: rgba(10, 12, 16, .8);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  cursor: pointer;
+  backdrop-filter: blur(13px);
+  transition:
+    transform .18s ease,
+    background .18s ease,
+    border-color .18s ease;
+}
+
+.screen-close-button:hover {
+  transform: scale(1.06);
+  background: rgba(255, 115, 115, .22);
+  border-color: rgba(255, 115, 115, .4);
+  color: #ffb3b3;
+}
+
+.screen-close-button:focus-visible {
+  outline: 2px solid rgba(166, 255, 98, .8);
+  outline-offset: 3px;
+}
+
+.screen-share-more-hint {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(166, 255, 98, .16);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: default;
+}
+
+/* Явная подпись-кнопка на карточке участника, который демонстрирует
+   экран — вместо неочевидного значка на аватарке. Клик открывает/сворачивает
+   его демку. */
+
+.share-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: center;
+  margin-top: 2px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: rgba(79, 124, 255, .16);
+  color: #8fb0ff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background .18s ease,
+    color .18s ease,
+    transform .18s ease;
+}
+
+.share-indicator:hover {
+  background: rgba(79, 124, 255, .26);
+  transform: translateY(-1px);
+}
+
+.share-indicator.is-active {
+  background: rgba(166, 255, 98, .18);
+  color: var(--accent);
+}
+
+.stage-sharing .share-indicator {
+  font-size: 10px;
+  padding: 3px 8px;
+}
+
+.screen-share-stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+}
+
+.screen-share-stage:fullscreen .screen-share-content {
+  background: #000;
+}
+
+.screen-share-stage:fullscreen .screen-share-video {
+  background: #000;
+}
+
+.screen-share-stage:fullscreen .screen-share-toolbar {
+  top: 18px;
+  left: 18px;
+  right: 18px;
+}
+
+@keyframes screenShareAppear {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes participantCompact {
+  from {
+    opacity: .6;
+    transform: translateX(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ===========================
+   Responsive screen sharing
+=========================== */
+
+@media (max-width: 850px) {
+  .stage-sharing {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-sharing .participant-grid {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(150px, 1fr)
+    );
+    max-height: none;
+    overflow: visible;
+  }
+
+  .screen-share-stage {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (max-width: 560px) {
+  .room-control-buttons {
+    gap: 7px;
+  }
+
+  .screen-toggle {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  .stage-sharing .participant-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stage-sharing .participant-card {
+    min-height: 92px;
+    padding: 10px;
+  }
+
+  .stage-sharing .participant-card .avatar-lg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .screen-share-stage {
+    border-radius: 16px;
+  }
+
+  .screen-share-label span {
+    display: none;
+  }
+
+  .screen-fullscreen-button,
+  .screen-close-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .volume-control { max-width: 110px; }
+}
