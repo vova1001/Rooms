@@ -4,9 +4,9 @@ import { decideBooking, getMyEvents } from '../api/http';
 import useProfileEventList from '../hooks/useProfileEventList';
 import Avatar from './Avatar';
 import EventManagement from './EventManagement';
-import { groupOrganizerEvents } from '../utils/bookings';
+import { getBookingDisplayStatus, groupOrganizerEvents } from '../utils/bookings';
 
-const labels = { pending: 'Ожидает решения', confirmed: 'Принята', rejected: 'Отклонена' };
+const labels = { pending: 'Ожидает решения', confirmed: 'Принята', rejected: 'Отклонена', unresolved: 'Без решения' };
 const errors = {
   'booking already decided': 'Заявка уже рассмотрена. Список обновлён.',
   'event already started': 'Мероприятие уже началось, изменить заявку нельзя.',
@@ -80,7 +80,7 @@ export default function OrganizerEvents({ refreshSession, roomId }) {
         <article key={event.id} className={`organizer-event ${selectedEventId === event.id ? 'is-expanded' : ''}`}>
           <button type="button" className="organizer-event-toggle" aria-expanded={selectedEventId === event.id} aria-controls={`event-requests-${event.id}`} onClick={() => setSelectedEventId((current) => current === event.id ? null : event.id)}>
             <span className="organizer-event-summary"><strong className="organizer-event-title">{event.title}</strong><span className="organizer-event-meta">{format(event.starts_at)} — {format(event.ends_at)}<br />{event.room.name} · {event.capacity > 0 ? `${event.participants_count} из ${event.capacity} мест занято` : 'Без ограничения мест'}</span>
-              <span className="organizer-request-count">Заявок: {event.bookings.length}{event.bookings.some((booking) => booking.status === 'pending') && <span> · {view === 'past' ? 'Без решения' : 'Ожидают'}: {event.bookings.filter((booking) => booking.status === 'pending').length}</span>}</span>
+              <span className="organizer-request-count">Заявок: {event.bookings.length}{event.bookings.some((booking) => booking.status === 'pending') && <span> · {Date.parse(event.starts_at) <= now ? 'Без решения' : 'Ожидают'}: {event.bookings.filter((booking) => booking.status === 'pending').length}</span>}</span>
             </span>
             <ChevronDown size={20} className="organizer-event-chevron" />
           </button>
@@ -96,10 +96,11 @@ export default function OrganizerEvents({ refreshSession, roomId }) {
               await reload();
             }} />}
           {!event.bookings.length ? <p className="event-booking-hint">Заявок пока нет.</p> : <ul className="organizer-requests">{event.bookings.map((booking) => {
+            const displayStatus = getBookingDisplayStatus(booking, event, now);
             const canDecide = booking.status === 'pending' && event.status === 'active' && new Date(event.starts_at).getTime() > now;
             return <li key={booking.id} className="organizer-request">
               <div className="organizer-request-row"><div className="organizer-applicant"><Avatar name={booking.username} src={booking.avatar} size="sm" /><strong>{booking.username}</strong></div>
-                <div className="organizer-decision"><span className={`profile-booking-status is-${booking.status}`}>{labels[booking.status] || booking.status}</span>
+                <div className="organizer-decision"><span className={`profile-booking-status is-${displayStatus}`}>{labels[displayStatus] || booking.status}</span>
                   {canDecide && <><button type="button" className="secondary-button" disabled={loading || managing[event.id] || pending[booking.id] || event.is_full} aria-label={`Принять заявку: ${booking.username}`} onClick={() => decide(event.id, booking.id, 'confirmed')}><Check size={16} />Принять</button><button type="button" className="secondary-button danger" disabled={loading || managing[event.id] || pending[booking.id]} aria-label={`Отклонить заявку: ${booking.username}`} onClick={() => decide(event.id, booking.id, 'rejected')}><X size={16} />Отклонить</button></>}
                 </div></div>
               {booking.status === 'pending' && !canDecide && <p className="event-booking-hint">Рассмотрение заявок закрыто.</p>}

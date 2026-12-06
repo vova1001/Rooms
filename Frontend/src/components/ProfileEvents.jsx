@@ -29,6 +29,12 @@ const TABS = [
     icon: History,
     empty: 'Прошедших мероприятий пока нет.',
   },
+  {
+    key: 'unresolved',
+    label: 'Без решения',
+    icon: CalendarX,
+    empty: 'Заявок без решения пока нет.',
+  },
 ];
 
 function formatDateTime(value) {
@@ -89,7 +95,7 @@ export default function ProfileEvents({ refreshSession }) {
         <div className="profile-panel-empty">
           <span className="empty-icon"><CalendarDays size={24} /></span>
           <strong>{tab.empty}</strong>
-          <span>{active === 'past' ? 'Здесь появятся завершившиеся мероприятия с подтверждённой записью.' : 'Когда вы запишетесь на мероприятие, оно появится здесь.'}</span>
+          <span>{active === 'past' ? 'Здесь появятся завершившиеся мероприятия с подтверждённой записью.' : active === 'unresolved' ? 'Здесь появятся заявки, которые организатор не рассмотрел до начала мероприятия.' : 'Когда вы запишетесь на мероприятие, оно появится здесь.'}</span>
         </div>
       ) : (
         <ul className="profile-booking-list">
@@ -100,7 +106,7 @@ export default function ProfileEvents({ refreshSession }) {
                 <span>{formatDateTime(booking.event.starts_at)} — {formatDateTime(booking.event.ends_at)}</span>
                 <span>{booking.event.room.name}</span>
               </div>
-              <span className={`profile-booking-status is-${active === 'past' ? 'past' : booking.status}`}>{active === 'past' ? 'Завершилось' : tab.label}</span>
+              <span className={`profile-booking-status is-${active}`}>{active === 'past' ? 'Завершилось' : active === 'unresolved' ? 'Рассмотрение закрыто' : tab.label}</span>
             </li>
           ))}
         </ul>

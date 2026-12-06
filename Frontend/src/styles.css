@@ -105,6 +105,14 @@ button.profile-block:hover, button.profile-block.active { border-color: rgba(166
 .profile-panel-head h2 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
 .profile-panel-head p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
 .profile-tabs { display: flex; gap: 6px; margin-top: 22px; padding: 5px; border-radius: 15px; background: #0d1015; border: 1px solid var(--border); overflow-x: auto; }
+.profile-event-tabs { color-scheme: dark; scrollbar-width: thin; scrollbar-color: #424b59 #0d1015; }
+.profile-event-tabs:hover { scrollbar-color: var(--accent) #0d1015; }
+.profile-event-tabs::-webkit-scrollbar { height: 6px; }
+.profile-event-tabs::-webkit-scrollbar-track { background: #0d1015; border-radius: 999px; }
+.profile-event-tabs::-webkit-scrollbar-thumb { background: #424b59; border-radius: 999px; }
+.profile-event-tabs::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+.profile-event-tabs::-webkit-scrollbar-button { display: none; }
+.profile-event-tabs::-webkit-scrollbar-corner { background: #0d1015; }
 .profile-tab { flex: 1; min-width: max-content; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: .2s ease; }
 .profile-tab:hover { color: var(--text); }
 .profile-tab.is-active { background: var(--panel-2); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
@@ -128,10 +136,11 @@ button.profile-block:hover, button.profile-block.active { border-color: rgba(166
 .profile-booking-status { flex: 0 0 auto; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .profile-booking-status.is-pending { background: rgba(255,200,80,.12); color: #ffd27a; }
 .profile-booking-status.is-confirmed { background: rgba(166,255,98,.12); color: var(--accent); }
-.profile-booking-status.is-past { background: #232933; color: #bcc4d1; }
+.profile-booking-status.is-past, .profile-booking-status.is-unresolved { background: #232933; color: #bcc4d1; }
 @media (max-width: 700px) {
   .profile-event-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
   .profile-event-tabs .profile-tab { min-width: 0; padding: 10px 6px; }
+  .profile-event-tabs .profile-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 .profile-booking-status.is-rejected { background: rgba(255,114,114,.12); color: #ff9c9c; }
 
