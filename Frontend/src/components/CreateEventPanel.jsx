@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarPlus, X } from 'lucide-react';
-import { buildCreateEventPayload } from '../utils/events';
+import { buildCreateEventPayload, MAX_EVENT_DURATION_MS, parseEventLocalDateTime } from '../utils/events';
 import EventDateTimeField from './EventDateTimeField';
 import { eventToFormFields, buildEditedEventPayload } from '../utils/eventEditing';
 
@@ -9,6 +9,9 @@ export default function CreateEventPanel({ room, onClose, onSubmit, saving, erro
   const [fields, setFields] = useState(() => eventToFormFields(initialEvent));
   const [validation, setValidation] = useState('');
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const originalStart = initialEvent ? eventToFormFields(initialEvent).start : null;
+  const start = initialEvent && fields.start === originalStart ? new Date(initialEvent.starts_at) : parseEventLocalDateTime(fields.start);
+  const startTime = start && Number.isFinite(start.getTime()) ? start.getTime() : undefined;
   useEffect(() => {
     const element = dialog.current;
     element.showModal();
@@ -35,7 +38,7 @@ export default function CreateEventPanel({ room, onClose, onSubmit, saving, erro
         <textarea id="event-description" rows={3} value={fields.description} onChange={(event) => change('description', event.target.value)} placeholder="Что будем обсуждать?" disabled={saving} />
         <div className="event-form-columns">
           <EventDateTimeField id="event-start" label="Начало" value={fields.start} onChange={(value) => change('start', value)} disabled={saving} />
-          <EventDateTimeField id="event-end" label="Окончание" value={fields.end} onChange={(value) => change('end', value)} disabled={saving} />
+          <EventDateTimeField id="event-end" label="Окончание" value={fields.end} onChange={(value) => change('end', value)} disabled={saving} minTime={startTime === undefined ? undefined : startTime + 1} maxTime={startTime === undefined ? undefined : startTime + MAX_EVENT_DURATION_MS} originalTime={initialEvent?.ends_at} />
         </div>
         <small className="event-form-hint">До 12 часов, в том числе с переходом на следующий день.</small>
         <fieldset className="event-price-choice" disabled={saving}><legend>Участие</legend>

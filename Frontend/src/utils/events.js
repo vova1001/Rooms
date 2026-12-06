@@ -1,5 +1,7 @@
 import { getErrorMessage, getRequestError } from './requestErrors.js';
 
+export const MAX_EVENT_DURATION_MS = 12 * 60 * 60 * 1000;
+
 const validationErrors = {
   'title must be 1-200 characters': 'Название — от 1 до 200 символов.',
   'description must be at most 2000 characters': 'Описание — не больше 2000 символов.',
@@ -103,7 +105,7 @@ export function buildEventPayload(fields, start, end, now = Date.now()) {
   }
   if (start.getTime() <= now) throw new Error('Начало мероприятия должно быть в будущем.');
   if (end <= start) throw new Error('Окончание должно быть позже начала.');
-  if (end - start > 12 * 60 * 60 * 1000) throw new Error('Мероприятие может длиться не больше 12 часов.');
+  if (end - start > MAX_EVENT_DURATION_MS) throw new Error('Мероприятие может длиться не больше 12 часов.');
 
   let priceMinor = 0;
   if (!fields.isFree) {

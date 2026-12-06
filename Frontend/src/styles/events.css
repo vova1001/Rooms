@@ -140,6 +140,8 @@
 .event-time-list button { flex-shrink: 0; min-height: 38px; width: 100%; padding: 8px 0; border: 1px solid transparent; border-radius: 9px; color: var(--muted); background: transparent; font: inherit; font-size: 14px; }
 .event-time-list button:hover { background: var(--panel-2); color: var(--text); }
 .event-time-list button[aria-pressed='true'] { border-color: rgba(166,255,98,.35); background: rgba(166,255,98,.12); color: var(--accent); font-weight: 800; }
+.event-datetime-picker .calendar-day:disabled, .event-datetime-picker .icon-button:disabled, .event-time-list button:disabled { opacity: .35; cursor: not-allowed; background: transparent; color: var(--muted); border-color: transparent; }
+.event-picker-actions button:disabled { opacity: .4; cursor: not-allowed; transform: none; }
 .event-picker-actions { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--border); }
 .create-event-dialog { overflow-x: hidden; }
 .create-event-dialog > p { overflow-wrap: anywhere; }
