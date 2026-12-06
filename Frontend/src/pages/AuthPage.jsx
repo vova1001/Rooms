@@ -57,6 +57,7 @@ export default function AuthPage({ refreshSession }) {
     if (loading) return;
     setLoading(true);
     setError('');
+    setMessage('');
     try {
       await sendEmailCode(email);
       setCode('');

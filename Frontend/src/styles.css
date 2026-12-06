@@ -1608,7 +1608,9 @@ button.profile-block:hover, button.profile-block.active { border-color: rgba(166
 .event-time-range > span { min-width: 0; overflow-wrap: anywhere; }
 .event-price { color: var(--accent); font-weight: 700; }
 .event-room { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.events-error { display: grid; gap: 12px; justify-items: start; }
+.events-error { display: grid; gap: 12px; margin-bottom: 20px; }
+.events-error > .secondary-button { justify-self: start; }
+.events-error > .secondary-button:disabled { opacity: .5; cursor: wait; }
 @media (max-width: 1100px) { .events-layout { grid-template-columns: 270px minmax(0, 1fr); gap: 18px; } }
 @media (max-width: 850px) { .events-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'date' 'calendar' 'feed'; } .events-calendar { max-width: 380px; width: 100%; } }
 
@@ -1749,7 +1751,6 @@ button.profile-block:hover, button.profile-block.active { border-color: rgba(166
 .event-booking-status.is-rejected { color: var(--danger); }
 .event-booking-hint { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 12px 0 0; }
 .event-booking-area .error-message { margin-top: 12px; }
-.event-booking-load-error { display: grid; justify-items: start; gap: 12px; margin-bottom: 18px; }
 @media (max-width: 560px) {
   .event-booking-row { flex-direction: column; align-items: stretch; }
   .event-booking-row .primary-button { width: 100%; }

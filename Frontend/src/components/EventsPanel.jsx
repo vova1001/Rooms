@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { getEvents } from '../api/http';
 import useEventBookings from '../hooks/useEventBookings';
 import EventBookingAction from './EventBookingAction';
-import { formatEventTimeRange } from '../utils/events';
+import { formatEventTimeRange, getEventError } from '../utils/events';
 
 function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -14,11 +14,13 @@ export default function EventsPanel({ refreshSession, roomId, initialDate }) {
   const [today, setToday] = useState(() => new Date());
   const [selected, setSelected] = useState(() => dateKey(initialDate ? new Date(initialDate) : today));
   const [month, setMonth] = useState(() => { const date = initialDate ? new Date(initialDate) : today; return new Date(date.getFullYear(), date.getMonth(), 1); });
-  const [events, setEvents] = useState([]);
+  const [eventData, setEventData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const events = eventData?.date === selected && eventData.timeZone === timeZone && eventData.roomId === roomId ? eventData.items : [];
+  const loadError = error || applications.loadError;
 
   useEffect(() => {
     const now = new Date();
@@ -35,11 +37,11 @@ export default function EventsPanel({ refreshSession, roomId, initialDate }) {
       inFlight = true;
       try {
         const data = await getEvents(selected, timeZone, roomId);
-        if (active) { setEvents(data.items); setError(''); }
+        if (active) { setEventData({ date: selected, timeZone, roomId, items: data.items }); setError(''); }
       } catch (err) {
         if (!active) return;
         if (err.status === 401) await refreshSession();
-        if (active) setError(err.message || 'Не удалось загрузить мероприятия');
+        if (active) setError(getEventError(err, 'Не удалось загрузить мероприятия. Попробуйте ещё раз.'));
       } finally {
         inFlight = false;
         if (active) setLoading(false);
@@ -52,7 +54,6 @@ export default function EventsPanel({ refreshSession, roomId, initialDate }) {
     };
     setLoading(true);
     setError('');
-    setEvents([]);
     load();
     window.addEventListener('focus', update);
     document.addEventListener('visibilitychange', update);
@@ -90,9 +91,8 @@ export default function EventsPanel({ refreshSession, roomId, initialDate }) {
         <p className="events-timezone">Часовой пояс: {timeZone}</p>
       </aside>
       <div className="events-feed" aria-busy={loading}>
-        {applications.loadError && <div className="event-booking-load-error"><div className="error-message" role="alert">{applications.loadError}</div><button type="button" className="secondary-button" onClick={() => applications.reload()}>Обновить заявки</button></div>}
-        {error && <div className="events-error"><div className="error-banner" role="alert">{error}</div><button type="button" className="secondary-button" onClick={() => setRetry((value) => value + 1)}>Попробовать снова</button></div>}
-        {loading ? <div className="empty-state" role="status"><div className="loader" /><p>Загружаем мероприятия…</p></div> : events.length ? events.map((event) => (
+        {loadError && <div className="events-error"><div className="error-banner" role="alert">{loadError}</div><button type="button" className="secondary-button" disabled={loading || applications.loading} onClick={() => { setRetry((value) => value + 1); applications.reload(); }}>{loading || applications.loading ? 'Обновляем…' : 'Попробовать снова'}</button></div>}
+        {loading && !events.length ? <div className="empty-state" role="status"><div className="loader" /><p>Загружаем мероприятия…</p></div> : events.length ? events.map((event) => (
           <article className="event-card" key={event.id}>
             <div className="event-card-meta"><span className="event-time-range"><Clock size={15} /><span>{formatEventTimeRange(event.starts_at, event.ends_at, timeZone)}</span></span><span className="event-price">{event.is_free ? 'Бесплатно' : new Intl.NumberFormat('ru-RU', { style: 'currency', currency: event.currency }).format(event.price_minor / 100)}</span></div>
             <h3>{event.title}</h3><p>{event.description}</p>
