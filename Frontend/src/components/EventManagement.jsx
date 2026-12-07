@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PencilLine, Trash2, X } from 'lucide-react';
 import { deleteEvent, updateEvent } from '../api/http';
 import CreateEventPanel from './CreateEventPanel';
+import { getEventError } from '../utils/events';
 
 function DeleteEventDialog({ event, saving, error, onClose, onConfirm }) {
   const dialog = useRef(null);
@@ -44,7 +45,10 @@ export default function EventManagement({ event, now, disabled, busyWithBookings
     } catch (err) {
       if (!active.current) return;
       if (err.status === 401) await refreshSession();
-      if (active.current) setError(err.status === 404 ? 'Мероприятие не найдено или у вас нет прав на изменение.' : err.status === 409 ? 'Мероприятие уже началось. Редактирование закрыто.' : err.status === 400 ? 'Сервер отклонил данные. Проверьте поля и время мероприятия.' : editing ? 'Не удалось сохранить изменения. Проверьте соединение и попробуйте снова.' : 'Не удалось удалить мероприятие. Проверьте соединение и попробуйте снова.');
+      if (active.current) {
+        const fallback = err.status === 400 ? 'Сервер отклонил данные. Проверьте поля и время мероприятия.' : editing ? 'Не удалось сохранить изменения. Проверьте соединение и попробуйте снова.' : 'Не удалось удалить мероприятие. Проверьте соединение и попробуйте снова.';
+        setError(err.status === 404 ? 'Мероприятие не найдено или у вас нет прав на изменение.' : getEventError(err, fallback));
+      }
     } finally {
       inFlight.current = false;
       onBusyChange(false);

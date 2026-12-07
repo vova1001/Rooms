@@ -20,6 +20,11 @@ const validationErrors = {
 export function getEventError(error, fallback) {
   const message = getErrorMessage(error).replace(/^validation error:\s*/i, '');
   if (error?.status === 400 && Object.hasOwn(validationErrors, message)) return validationErrors[message];
+  if (error?.status === 409) {
+    if (message === 'event overlaps another event in this room') return 'В этой комнате уже есть мероприятие на выбранное время. Измените начало или продолжительность.';
+    if (message === 'event already started') return 'Мероприятие уже началось. Редактирование закрыто.';
+    return 'Не удалось выполнить действие. Обновите список мероприятий и попробуйте снова.';
+  }
   return getRequestError(error, fallback);
 }
 
