@@ -45,6 +45,10 @@ func (h *PartHandler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "room not found", http.StatusNotFound)
 			return
 		}
+		if errors.Is(err, repository.ErrEventOverlap) {
+			http.Error(w, "event overlaps another event in this room", http.StatusConflict)
+			return
+		}
 		log.Printf("create event: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -92,6 +96,10 @@ func (h *PartHandler) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "event already started", http.StatusConflict)
 			return
 		}
+		if errors.Is(err, repository.ErrEventOverlap) {
+			http.Error(w, "event overlaps another event in this room", http.StatusConflict)
+			return
+		}
 		log.Printf("update event: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -127,6 +135,35 @@ func (h *PartHandler) DeleteEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *PartHandler) GetRoomAvailability(w http.ResponseWriter, r *http.Request) {
+	roomID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "invalid room id", http.StatusBadRequest)
+		return
+	}
+
+	availability, err := h.service.GetRoomAvailability(r.Context(), roomID, r.URL.Query().Get("date"), r.URL.Query().Get("time_zone"))
+	if err != nil {
+		if errors.Is(err, service.ErrValidation) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if errors.Is(err, repository.ErrRoomNotFound) {
+			http.Error(w, "room not found", http.StatusNotFound)
+			return
+		}
+		log.Printf("get room availability: %v", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err = json.NewEncoder(w).Encode(map[string]any{"free": availability}); err != nil {
+		log.Printf("encode room availability: %v", err)
+		return
+	}
 }
 
 func (h *PartHandler) ListEvents(w http.ResponseWriter, r *http.Request) {

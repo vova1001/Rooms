@@ -13,28 +13,67 @@ import (
 	"github.com/lib/pq"
 )
 
-var ErrRoomNotFound = errors.New("room not found")
+var (
+	ErrRoomNotFound = errors.New("room not found")
+	ErrEventOverlap = errors.New("event overlaps another event")
+)
+
+func hasEventOverlap(ctx context.Context, tx *sql.Tx, roomID uuid.UUID, eventID uuid.NullUUID, startsAt, endsAt time.Time) (bool, error) {
+	var overlap bool
+	err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM events
+			WHERE room_id = $1
+			  AND status = 'active'
+			  AND ($2::uuid IS NULL OR id <> $2)
+			  AND starts_at < $4
+			  AND ends_at > $3
+		)`, roomID, eventID, startsAt, endsAt).Scan(&overlap)
+	return overlap, err
+}
 
 func (r *PartRepo) CreateEvent(ctx context.Context, req m.CreateEventReq) (m.Event, error) {
-	var ev m.Event
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return m.Event{}, fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback()
 
-	err := r.db.QueryRowContext(ctx, `
-		INSERT INTO events (room_id, creator_id, title, description, starts_at, ends_at, price_minor, capacity)
-		SELECT id, $2, $3, $4, $5, $6, $7, $8
-		FROM rooms
+	var roomID uuid.UUID
+	err = tx.QueryRowContext(ctx, `
+		SELECT id FROM rooms
 		WHERE id = $1 AND owner_id = $2
-		RETURNING id, room_id, creator_id, title, description, starts_at, ends_at, price_minor, currency, capacity, status, created_at`,
-		req.RoomID, req.CreatorID, req.Title, req.Description, req.StartsAt, req.EndsAt, req.PriceMinor, req.Capacity,
-	).Scan(&ev.ID, &ev.RoomID, &ev.CreatorID, &ev.Title, &ev.Description,
-		&ev.StartsAt, &ev.EndsAt, &ev.PriceMinor, &ev.Currency, &ev.Capacity, &ev.Status, &ev.CreatedAt)
-
+		FOR UPDATE`, req.RoomID, req.CreatorID).Scan(&roomID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return m.Event{}, ErrRoomNotFound
 		}
+		return m.Event{}, fmt.Errorf("lock room: %w", err)
+	}
+
+	overlap, err := hasEventOverlap(ctx, tx, roomID, uuid.NullUUID{}, req.StartsAt, req.EndsAt)
+	if err != nil {
+		return m.Event{}, fmt.Errorf("check event overlap: %w", err)
+	}
+	if overlap {
+		return m.Event{}, ErrEventOverlap
+	}
+
+	var ev m.Event
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO events (room_id, creator_id, title, description, starts_at, ends_at, price_minor, capacity)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING id, room_id, creator_id, title, description, starts_at, ends_at, price_minor, currency, capacity, status, created_at`,
+		roomID, req.CreatorID, req.Title, req.Description, req.StartsAt, req.EndsAt, req.PriceMinor, req.Capacity,
+	).Scan(&ev.ID, &ev.RoomID, &ev.CreatorID, &ev.Title, &ev.Description,
+		&ev.StartsAt, &ev.EndsAt, &ev.PriceMinor, &ev.Currency, &ev.Capacity, &ev.Status, &ev.CreatedAt)
+	if err != nil {
 		return m.Event{}, fmt.Errorf("create event: %w", err)
 	}
 
+	if err = tx.Commit(); err != nil {
+		return m.Event{}, fmt.Errorf("commit: %w", err)
+	}
 	ev.IsFree = ev.PriceMinor == 0
 	return ev, nil
 }
@@ -46,13 +85,14 @@ func (r *PartRepo) UpdateEvent(ctx context.Context, eventID, ownerID uuid.UUID, 
 	}
 	defer tx.Rollback()
 
+	var roomID uuid.UUID
 	var startsAt time.Time
 	err = tx.QueryRowContext(ctx, `
-		SELECT e.starts_at
+		SELECT e.room_id, e.starts_at
 		FROM events e
 		JOIN rooms r ON r.id = e.room_id
 		WHERE e.id = $1 AND r.owner_id = $2 AND e.status = 'active'
-		FOR UPDATE OF e`, eventID, ownerID).Scan(&startsAt)
+		FOR UPDATE OF r, e`, eventID, ownerID).Scan(&roomID, &startsAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return m.Event{}, ErrEventNotFound
@@ -61,6 +101,14 @@ func (r *PartRepo) UpdateEvent(ctx context.Context, eventID, ownerID uuid.UUID, 
 	}
 	if !startsAt.After(time.Now()) {
 		return m.Event{}, ErrEventStarted
+	}
+
+	overlap, err := hasEventOverlap(ctx, tx, roomID, uuid.NullUUID{UUID: eventID, Valid: true}, req.StartsAt, req.EndsAt)
+	if err != nil {
+		return m.Event{}, fmt.Errorf("check event overlap: %w", err)
+	}
+	if overlap {
+		return m.Event{}, ErrEventOverlap
 	}
 
 	var ev m.Event
@@ -95,6 +143,39 @@ func (r *PartRepo) DeleteEvent(ctx context.Context, eventID, ownerID uuid.UUID) 
 		return ErrEventNotFound
 	}
 	return nil
+}
+
+func (r *PartRepo) GetRoomBusyIntervals(ctx context.Context, roomID uuid.UUID, dayStart, dayEnd time.Time) ([]m.EventTimeRange, error) {
+	var exists bool
+	if err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM rooms WHERE id = $1)`, roomID).Scan(&exists); err != nil {
+		return nil, fmt.Errorf("check room: %w", err)
+	}
+	if !exists {
+		return nil, ErrRoomNotFound
+	}
+
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT starts_at, ends_at
+		FROM events
+		WHERE room_id = $1
+		  AND status = 'active'
+		  AND starts_at < $3
+		  AND ends_at > $2
+		ORDER BY starts_at`, roomID, dayStart, dayEnd)
+	if err != nil {
+		return nil, fmt.Errorf("get room busy intervals: %w", err)
+	}
+	defer rows.Close()
+
+	intervals := make([]m.EventTimeRange, 0)
+	for rows.Next() {
+		var interval m.EventTimeRange
+		if err := rows.Scan(&interval.StartsAt, &interval.EndsAt); err != nil {
+			return nil, fmt.Errorf("scan room busy interval: %w", err)
+		}
+		intervals = append(intervals, interval)
+	}
+	return intervals, rows.Err()
 }
 
 func (r *PartRepo) ListEvents(ctx context.Context, dayStart, dayEnd time.Time, roomID uuid.NullUUID) ([]m.EventItem, error) {

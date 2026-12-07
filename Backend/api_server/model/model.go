@@ -86,15 +86,16 @@ type VerifyCodeResult struct {
 }
 
 type CreateEventReq struct {
-	RoomID      uuid.UUID `json:"-"`
-	CreatorID   uuid.UUID `json:"-"`
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	StartsAt    time.Time `json:"starts_at"`
-	EndsAt      time.Time `json:"ends_at"`
-	IsFree      bool      `json:"is_free"`
-	PriceMinor  int64     `json:"price_minor"`
-	Capacity    int       `json:"capacity"`
+	RoomID          uuid.UUID `json:"-"`
+	CreatorID       uuid.UUID `json:"-"`
+	Title           string    `json:"title"`
+	Description     string    `json:"description"`
+	StartsAt        time.Time `json:"starts_at"`
+	DurationMinutes int       `json:"duration_minutes"`
+	EndsAt          time.Time `json:"-"`
+	IsFree          bool      `json:"is_free"`
+	PriceMinor      int64     `json:"price_minor"`
+	Capacity        int       `json:"capacity"`
 }
 
 type Event struct {
@@ -117,6 +118,11 @@ type EventRoom struct {
 	ID         uuid.UUID `json:"id"`
 	Name       string    `json:"name"`
 	Visibility string    `json:"visibility"`
+}
+
+type EventTimeRange struct {
+	StartsAt time.Time `json:"starts_at"`
+	EndsAt   time.Time `json:"ends_at"`
 }
 
 type EventItem struct {

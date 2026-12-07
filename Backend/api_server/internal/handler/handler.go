@@ -38,6 +38,7 @@ func (h *PartHandler) RegisterRoutes(r *http.ServeMux) {
 	r.Handle("GET /rooms", h.MiddlAuth(http.HandlerFunc(h.GetAllRooms)))
 	r.Handle("POST /create-rooms", h.MiddlAuth(http.HandlerFunc(h.CreateRoom)))
 	r.Handle("GET /rooms/{id}/users", h.MiddlAuth(http.HandlerFunc(h.GetRoomUsers)))
+	r.Handle("GET /rooms/{id}/availability", h.MiddlAuth(http.HandlerFunc(h.GetRoomAvailability)))
 	r.Handle("GET /profile", h.MiddlAuth(http.HandlerFunc(h.Profile)))
 	r.Handle("GET /profile/bookings", h.MiddlAuth(http.HandlerFunc(h.GetMyBookings)))
 	r.Handle("GET /profile/events", h.MiddlAuth(http.HandlerFunc(h.GetMyEvents)))

@@ -40,18 +40,19 @@ func prepareEvent(req *m.CreateEventReq) error {
 	if utf8.RuneCountInString(req.Description) > 2000 {
 		return fmt.Errorf("%w: description must be at most 2000 characters", ErrValidation)
 	}
-	if req.StartsAt.IsZero() || req.EndsAt.IsZero() {
-		return fmt.Errorf("%w: starts_at and ends_at are required", ErrValidation)
+	if req.StartsAt.IsZero() {
+		return fmt.Errorf("%w: starts_at is required", ErrValidation)
 	}
 	if req.StartsAt.Before(time.Now()) {
 		return fmt.Errorf("%w: starts_at must be in the future", ErrValidation)
 	}
-	if !req.EndsAt.After(req.StartsAt) {
-		return fmt.Errorf("%w: ends_at must be after starts_at", ErrValidation)
+	if req.DurationMinutes <= 0 {
+		return fmt.Errorf("%w: duration_minutes must be greater than 0", ErrValidation)
 	}
-	if req.EndsAt.Sub(req.StartsAt) > 12*time.Hour {
+	if req.DurationMinutes > 12*60 {
 		return fmt.Errorf("%w: event can last at most 12 hours", ErrValidation)
 	}
+	req.EndsAt = req.StartsAt.Add(time.Duration(req.DurationMinutes) * time.Minute)
 
 	if req.IsFree {
 		req.PriceMinor = 0
@@ -66,6 +67,55 @@ func prepareEvent(req *m.CreateEventReq) error {
 	req.StartsAt = req.StartsAt.UTC()
 	req.EndsAt = req.EndsAt.UTC()
 	return nil
+}
+
+func (s *PartService) GetRoomAvailability(ctx context.Context, roomID uuid.UUID, date, timeZone string) ([]m.EventTimeRange, error) {
+	if timeZone == "" {
+		timeZone = "UTC"
+	}
+	loc, err := time.LoadLocation(timeZone)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid time_zone", ErrValidation)
+	}
+	dayStart, err := time.ParseInLocation("2006-01-02", date, loc)
+	if err != nil {
+		return nil, fmt.Errorf("%w: date must be YYYY-MM-DD", ErrValidation)
+	}
+	dayEnd := dayStart.AddDate(0, 0, 1)
+
+	busy, err := s.repo.GetRoomBusyIntervals(ctx, roomID, dayStart, dayEnd)
+	if err != nil {
+		return nil, err
+	}
+	for i := range busy {
+		if busy[i].StartsAt.Before(dayStart) {
+			busy[i].StartsAt = dayStart
+		}
+		if busy[i].EndsAt.After(dayEnd) {
+			busy[i].EndsAt = dayEnd
+		}
+		busy[i].StartsAt = busy[i].StartsAt.UTC()
+		busy[i].EndsAt = busy[i].EndsAt.UTC()
+	}
+
+	return freeEventIntervals(dayStart, dayEnd, busy), nil
+}
+
+func freeEventIntervals(dayStart, dayEnd time.Time, busy []m.EventTimeRange) []m.EventTimeRange {
+	free := make([]m.EventTimeRange, 0)
+	cursor := dayStart
+	for _, interval := range busy {
+		if interval.EndsAt.After(cursor) && interval.StartsAt.After(cursor) {
+			free = append(free, m.EventTimeRange{StartsAt: cursor.UTC(), EndsAt: interval.StartsAt.UTC()})
+		}
+		if interval.EndsAt.After(cursor) {
+			cursor = interval.EndsAt
+		}
+	}
+	if cursor.Before(dayEnd) {
+		free = append(free, m.EventTimeRange{StartsAt: cursor.UTC(), EndsAt: dayEnd.UTC()})
+	}
+	return free
 }
 
 func (s *PartService) ListEvents(ctx context.Context, date, timeZone, roomID string) ([]m.EventItem, error) {
