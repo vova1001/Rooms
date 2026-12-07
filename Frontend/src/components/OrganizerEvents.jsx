@@ -3,9 +3,10 @@ import { CalendarDays, Check, ChevronDown, History, RefreshCw, X } from 'lucide-
 import { decideBooking, getMyEvents } from '../api/http';
 import useProfileEventList from '../hooks/useProfileEventList';
 import Avatar from './Avatar';
-import { groupOrganizerEvents } from '../utils/bookings';
+import EventManagement from './EventManagement';
+import { getBookingDisplayStatus, groupOrganizerEvents } from '../utils/bookings';
 
-const labels = { pending: 'Ожидает решения', confirmed: 'Принята', rejected: 'Отклонена' };
+const labels = { pending: 'Ожидает решения', confirmed: 'Принята', rejected: 'Отклонена', unresolved: 'Без решения' };
 const errors = {
   'booking already decided': 'Заявка уже рассмотрена. Список обновлён.',
   'event already started': 'Мероприятие уже началось, изменить заявку нельзя.',
@@ -22,6 +23,8 @@ export default function OrganizerEvents({ refreshSession, roomId }) {
   const [notice, setNotice] = useState('');
   const [selectedEventId, setSelectedEventId] = useState(null);
   const [view, setView] = useState('upcoming');
+  const [managing, setManaging] = useState({});
+  const managementLocks = useRef(new Set());
   const [now, setNow] = useState(Date.now);
   const active = useRef(false);
   const inFlight = useRef(new Set());
@@ -34,7 +37,7 @@ export default function OrganizerEvents({ refreshSession, roomId }) {
     return () => { active.current = false; window.clearInterval(timer); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', update); };
   }, []);
   async function decide(eventId, bookingId, status) {
-    if (inFlight.current.has(bookingId)) return;
+    if (inFlight.current.has(bookingId) || managementLocks.current.has(eventId)) return;
     inFlight.current.add(bookingId);
     setPending((current) => ({ ...current, [bookingId]: true }));
     setDecisionErrors((current) => ({ ...current, [bookingId]: '' }));
@@ -77,17 +80,28 @@ export default function OrganizerEvents({ refreshSession, roomId }) {
         <article key={event.id} className={`organizer-event ${selectedEventId === event.id ? 'is-expanded' : ''}`}>
           <button type="button" className="organizer-event-toggle" aria-expanded={selectedEventId === event.id} aria-controls={`event-requests-${event.id}`} onClick={() => setSelectedEventId((current) => current === event.id ? null : event.id)}>
             <span className="organizer-event-summary"><strong className="organizer-event-title">{event.title}</strong><span className="organizer-event-meta">{format(event.starts_at)} — {format(event.ends_at)}<br />{event.room.name} · {event.capacity > 0 ? `${event.participants_count} из ${event.capacity} мест занято` : 'Без ограничения мест'}</span>
-              <span className="organizer-request-count">Заявок: {event.bookings.length}{event.bookings.some((booking) => booking.status === 'pending') && <span> · {view === 'past' ? 'Без решения' : 'Ожидают'}: {event.bookings.filter((booking) => booking.status === 'pending').length}</span>}</span>
+              <span className="organizer-request-count">Заявок: {event.bookings.length}{event.bookings.some((booking) => booking.status === 'pending') && <span> · {Date.parse(event.starts_at) <= now ? 'Без решения' : 'Ожидают'}: {event.bookings.filter((booking) => booking.status === 'pending').length}</span>}</span>
             </span>
             <ChevronDown size={20} className="organizer-event-chevron" />
           </button>
           <div id={`event-requests-${event.id}`} hidden={selectedEventId !== event.id}>
+          {selectedEventId === event.id && <EventManagement event={event} now={now} disabled={loading} busyWithBookings={event.bookings.some((booking) => pending[booking.id])} refreshSession={refreshSession}
+            onBusyChange={(busy) => {
+              if (busy) managementLocks.current.add(event.id); else managementLocks.current.delete(event.id);
+              if (active.current) setManaging((current) => ({ ...current, [event.id]: busy }));
+            }}
+            onChange={async (updated) => {
+              updateItems((items) => updated ? items.map((item) => item.id === event.id ? { ...item, ...updated } : item) : items.filter((item) => item.id !== event.id));
+              setNotice(updated ? 'Мероприятие изменено.' : 'Мероприятие удалено.');
+              await reload();
+            }} />}
           {!event.bookings.length ? <p className="event-booking-hint">Заявок пока нет.</p> : <ul className="organizer-requests">{event.bookings.map((booking) => {
+            const displayStatus = getBookingDisplayStatus(booking, event, now);
             const canDecide = booking.status === 'pending' && event.status === 'active' && new Date(event.starts_at).getTime() > now;
             return <li key={booking.id} className="organizer-request">
               <div className="organizer-request-row"><div className="organizer-applicant"><Avatar name={booking.username} src={booking.avatar} size="sm" /><strong>{booking.username}</strong></div>
-                <div className="organizer-decision"><span className={`profile-booking-status is-${booking.status}`}>{labels[booking.status] || booking.status}</span>
-                  {canDecide && <><button type="button" className="secondary-button" disabled={loading || pending[booking.id] || event.is_full} aria-label={`Принять заявку: ${booking.username}`} onClick={() => decide(event.id, booking.id, 'confirmed')}><Check size={16} />Принять</button><button type="button" className="secondary-button danger" disabled={loading || pending[booking.id]} aria-label={`Отклонить заявку: ${booking.username}`} onClick={() => decide(event.id, booking.id, 'rejected')}><X size={16} />Отклонить</button></>}
+                <div className="organizer-decision"><span className={`profile-booking-status is-${displayStatus}`}>{labels[displayStatus] || booking.status}</span>
+                  {canDecide && <><button type="button" className="secondary-button" disabled={loading || managing[event.id] || pending[booking.id] || event.is_full} aria-label={`Принять заявку: ${booking.username}`} onClick={() => decide(event.id, booking.id, 'confirmed')}><Check size={16} />Принять</button><button type="button" className="secondary-button danger" disabled={loading || managing[event.id] || pending[booking.id]} aria-label={`Отклонить заявку: ${booking.username}`} onClick={() => decide(event.id, booking.id, 'rejected')}><X size={16} />Отклонить</button></>}
                 </div></div>
               {booking.status === 'pending' && !canDecide && <p className="event-booking-hint">Рассмотрение заявок закрыто.</p>}
               {canDecide && event.is_full && <p className="event-booking-hint">Все места заняты. Принять ещё одну заявку нельзя.</p>}

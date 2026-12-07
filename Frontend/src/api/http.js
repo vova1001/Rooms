@@ -126,6 +126,16 @@ export function getMyBookings() {
   return request('/profile/bookings');
 }
 
+export function updateEvent(eventId, fields) {
+  return request(`/events/${encodeURIComponent(eventId)}`, {
+    method: 'PATCH', body: JSON.stringify(fields),
+  });
+}
+
+export function deleteEvent(eventId) {
+  return request(`/events/${encodeURIComponent(eventId)}`, { method: 'DELETE' });
+}
+
 export function getMyEvents(roomId) {
   const params = new URLSearchParams();
   if (roomId) params.set('room_id', roomId);

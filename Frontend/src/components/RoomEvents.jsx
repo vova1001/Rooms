@@ -5,6 +5,7 @@ import { createEvent, getRooms } from '../api/http';
 import CreateEventPanel from './CreateEventPanel';
 import OrganizerEvents from './OrganizerEvents';
 import { normalizeRoom } from '../utils/rooms';
+import { getEventError } from '../utils/events';
 
 export default function RoomEvents({ room, user, refreshSession }) {
   const [ownerId, setOwnerId] = useState(room.ownerId);
@@ -36,7 +37,7 @@ export default function RoomEvents({ room, user, refreshSession }) {
       setView('calendar');
     } catch (err) {
       if (err.status === 401) await refreshSession();
-      setError(err.status === 404 ? 'Комната не найдена или у вас нет прав на создание мероприятия.' : err.message.replace(/^validation error:\s*/i, ''));
+      setError(err.status === 403 || err.status === 404 ? 'Комната не найдена или у вас нет прав на создание мероприятия.' : getEventError(err, 'Не удалось создать мероприятие. Попробуйте ещё раз.'));
     } finally { inFlight.current = false; setSaving(false); }
   }
   return (

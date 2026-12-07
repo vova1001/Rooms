@@ -1,12 +1,18 @@
+export function getBookingDisplayStatus(booking, event, now = Date.now()) {
+  return booking.status === 'pending' && Date.parse(event?.starts_at) <= now ? 'unresolved' : booking.status;
+}
+
 export function groupProfileBookings(bookings, now = Date.now()) {
-  const groups = { pending: [], confirmed: [], rejected: [], past: [] };
+  const groups = { pending: [], confirmed: [], rejected: [], past: [], unresolved: [] };
   for (const booking of bookings) {
+    const status = getBookingDisplayStatus(booking, booking.event, now);
     const end = Date.parse(booking.event?.ends_at);
-    const key = booking.status === 'confirmed' && Number.isFinite(end) && end <= now ? 'past' : booking.status;
+    const key = status === 'confirmed' && Number.isFinite(end) && end <= now ? 'past' : status;
     if (groups[key]) groups[key].push(booking);
   }
   groups.past.sort((a, b) => Date.parse(b.event.ends_at) - Date.parse(a.event.ends_at));
   groups.confirmed.sort((a, b) => Date.parse(a.event.starts_at) - Date.parse(b.event.starts_at));
+  groups.unresolved.sort((a, b) => Date.parse(b.event.starts_at) - Date.parse(a.event.starts_at));
   return groups;
 }
 

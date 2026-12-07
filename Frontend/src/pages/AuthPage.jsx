@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { sendEmailCode, verifyEmailCode } from '../api/http';
 import Logo from '../components/Logo';
+import { getCodeVerificationError, getEmailSendError, isInvalidOrExpiredCode } from '../utils/auth';
 
 export default function AuthPage({ refreshSession }) {
   const navigate = useNavigate();
@@ -21,10 +22,11 @@ export default function AuthPage({ refreshSession }) {
     setMessage('');
     try {
       await sendEmailCode(email);
+      setCode('');
       setStep('code');
       setMessage(`Код отправлен на ${email.trim()}`);
     } catch (err) {
-      setError(err.message);
+      setError(getEmailSendError(err));
     } finally {
       setLoading(false);
     }
@@ -44,7 +46,8 @@ export default function AuthPage({ refreshSession }) {
         navigate('/', { replace: true });
       }
     } catch (err) {
-      setError(err.message);
+      if (isInvalidOrExpiredCode(err)) setCode('');
+      setError(getCodeVerificationError(err));
     } finally {
       setLoading(false);
     }
@@ -54,11 +57,13 @@ export default function AuthPage({ refreshSession }) {
     if (loading) return;
     setLoading(true);
     setError('');
+    setMessage('');
     try {
       await sendEmailCode(email);
+      setCode('');
       setMessage('Новый код отправлен');
     } catch (err) {
-      setError(err.message);
+      setError(getEmailSendError(err));
     } finally {
       setLoading(false);
     }
@@ -95,7 +100,7 @@ export default function AuthPage({ refreshSession }) {
                   autoFocus
                   required
                 />
-                {error && <div className="error-message">{error}</div>}
+                {error && <div className="error-message" role="alert">{error}</div>}
                 <button className="primary-button full" disabled={!email.trim() || loading} type="submit">
                   {loading ? 'Отправляем…' : 'Получить код'} <ArrowRight size={18} />
                 </button>
@@ -103,7 +108,7 @@ export default function AuthPage({ refreshSession }) {
             </>
           ) : (
             <>
-              <button className="auth-back" type="button" onClick={() => { setStep('email'); setCode(''); setError(''); }}>
+              <button className="auth-back" type="button" disabled={loading} onClick={() => { setStep('email'); setCode(''); setError(''); }}>
                 <ArrowLeft size={16} /> Изменить email
               </button>
               <div className="auth-icon"><KeyRound size={22} /></div>
@@ -113,6 +118,7 @@ export default function AuthPage({ refreshSession }) {
                 <label htmlFor="code">Код подтверждения</label>
                 <input
                   id="code"
+                  disabled={loading}
                   className="code-input"
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -122,7 +128,7 @@ export default function AuthPage({ refreshSession }) {
                   autoFocus
                 />
                 {message && <div className="success-message">{message}</div>}
-                {error && <div className="error-message">{error}</div>}
+                {error && <div className="error-message" role="alert">{error}</div>}
                 <button className="primary-button full" disabled={code.length !== 6 || loading} type="submit">
                   {loading ? 'Проверяем…' : 'Подтвердить'} <ArrowRight size={18} />
                 </button>

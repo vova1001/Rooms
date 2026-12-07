@@ -1,3 +1,28 @@
+import { getErrorMessage, getRequestError } from './requestErrors.js';
+
+export const MAX_EVENT_DURATION_MS = 12 * 60 * 60 * 1000;
+
+const validationErrors = {
+  'title must be 1-200 characters': 'Название — от 1 до 200 символов.',
+  'description must be at most 2000 characters': 'Описание — не больше 2000 символов.',
+  'starts_at and ends_at are required': 'Укажите дату и время начала и продолжительность мероприятия.',
+  'starts_at must be in the future': 'Начало мероприятия должно быть в будущем. Укажите новую дату и время.',
+  'ends_at must be after starts_at': 'Продолжительность должна быть больше нуля.',
+  'event can last at most 12 hours': 'Мероприятие может длиться не больше 12 часов.',
+  'price_minor must be between 1 and 100000000 for a paid event': 'Цена — от 0,01 до 1 000 000 рублей.',
+  'capacity must be between 0 and 1000 (0 = unlimited)': 'Число мест — целое от 0 до 1000. Ноль означает без ограничений.',
+  'date must be YYYY-MM-DD': 'Не удалось распознать дату. Выберите день в календаре ещё раз.',
+  'invalid time_zone': 'Не удалось распознать часовой пояс. Обновите страницу и попробуйте снова.',
+  'invalid room_id': 'Не удалось определить комнату. Вернитесь к списку комнат и откройте её заново.',
+  'invalid room id': 'Не удалось определить комнату. Вернитесь к списку комнат и откройте её заново.',
+};
+
+export function getEventError(error, fallback) {
+  const message = getErrorMessage(error).replace(/^validation error:\s*/i, '');
+  if (error?.status === 400 && Object.hasOwn(validationErrors, message)) return validationErrors[message];
+  return getRequestError(error, fallback);
+}
+
 export function formatEventTimeRange(startsAt, endsAt, timeZone) {
   const start = startsAt ? new Date(startsAt) : new Date(NaN);
   const end = endsAt ? new Date(endsAt) : new Date(NaN);
@@ -67,18 +92,43 @@ export function maskEventDateTime(text, caret, previous = '', inputType = '') {
 }
 
 export function buildCreateEventPayload(fields, now = Date.now()) {
+  const start = parseEventLocalDateTime(fields.start);
+  return buildEventPayload(fields, start, getEventEnd(start, fields), now);
+}
+
+export function getEventDuration(fields) {
+  const hours = String(fields.durationHours ?? '').trim();
+  const minutes = String(fields.durationMinutes ?? '').trim();
+  if (!/^\d+$/.test(hours) || !/^\d+$/.test(minutes)) {
+    throw new Error('Введите продолжительность целыми часами и минутами.');
+  }
+  if (Number(minutes) > 59) throw new Error('Минуты — целое число от 0 до 59.');
+  const duration = (Number(hours) * 60 + Number(minutes)) * 60000;
+  if (!Number.isSafeInteger(duration) || duration > MAX_EVENT_DURATION_MS) {
+    throw new Error('Мероприятие может длиться не больше 12 часов.');
+  }
+  if (duration === 0) throw new Error('Продолжительность должна быть больше нуля.');
+  return duration;
+}
+
+export function getEventEnd(start, fields, event) {
+  const duration = getEventDuration(fields);
+  const originalDuration = Date.parse(event?.ends_at) - Date.parse(event?.starts_at);
+  const unchanged = duration === Math.ceil(originalDuration / 60000) * 60000;
+  return start ? new Date(start.getTime() + (unchanged ? originalDuration : duration)) : null;
+}
+
+export function buildEventPayload(fields, start, end, now = Date.now()) {
   const title = fields.title.trim();
   const description = fields.description.trim();
   if (!title || [...title].length > 200) throw new Error('Название — от 1 до 200 символов.');
   if ([...description].length > 2000) throw new Error('Описание — не больше 2000 символов.');
-  const start = parseEventLocalDateTime(fields.start);
-  const end = parseEventLocalDateTime(fields.end);
-  if (!start || !end) {
-    throw new Error('Укажите корректные начало и окончание: ДД.ММ.ГГГГ ЧЧ:ММ.');
+  if (!start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
+    throw new Error('Укажите корректное начало: ДД.ММ.ГГГГ ЧЧ:ММ.');
   }
   if (start.getTime() <= now) throw new Error('Начало мероприятия должно быть в будущем.');
-  if (end <= start) throw new Error('Окончание должно быть позже начала.');
-  if (end - start > 12 * 60 * 60 * 1000) throw new Error('Мероприятие может длиться не больше 12 часов.');
+  if (end <= start) throw new Error('Продолжительность должна быть больше нуля.');
+  if (end - start > MAX_EVENT_DURATION_MS) throw new Error('Мероприятие может длиться не больше 12 часов.');
 
   let priceMinor = 0;
   if (!fields.isFree) {
