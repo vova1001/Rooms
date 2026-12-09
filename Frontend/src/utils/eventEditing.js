@@ -23,14 +23,17 @@ export function validateEditedCapacity(payload, event) {
   }
 }
 
+function getEventFormStart(fields, event) {
+  return event && fields.start === localDateTime(event.starts_at) ? new Date(event.starts_at) : parseEventLocalDateTime(fields.start);
+}
+
 export function getEventFormTiming(fields, event) {
-  const start = event && fields.start === localDateTime(event.starts_at) ? new Date(event.starts_at) : parseEventLocalDateTime(fields.start);
-  return { start, end: getEventEnd(start, fields, event) };
+  const start = getEventFormStart(fields, event);
+  return { start, end: getEventEnd(start, fields) };
 }
 
 export function buildEditedEventPayload(fields, event, now = Date.now()) {
-  const { start, end } = getEventFormTiming(fields, event);
-  const payload = buildEventPayload(fields, start, end, now);
+  const payload = buildEventPayload(fields, getEventFormStart(fields, event), now);
   validateEditedCapacity(payload, event);
   return payload;
 }
