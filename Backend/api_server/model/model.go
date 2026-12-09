@@ -169,3 +169,8 @@ type OwnerEvent struct {
 type DecideBookingReq struct {
 	Status string `json:"status"`
 }
+
+type Balance struct {
+	TotalMinor int64  `json:"total_minor"`
+	Currency   string `json:"currency"`
+}

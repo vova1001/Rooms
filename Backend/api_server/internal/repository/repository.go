@@ -31,7 +31,7 @@ type UserRepository interface {
 
 type RoomRepository interface {
 	CreateRoom(ctx context.Context, name string, ownerID uuid.UUID) (*m.Room, error)
-	GetAllRooms(ctx context.Context, userID uuid.UUID) ([]*m.Room, error)
+	GetAllRooms(ctx context.Context, userID uuid.UUID, search string) ([]*m.Room, error)
 	AddUserToRoom(ctx context.Context, roomID, userID uuid.UUID) error
 	GetUsersByRoomID(ctx context.Context, roomID uuid.UUID) ([]*m.User, error)
 }
@@ -99,15 +99,16 @@ func (r *PartRepo) CreateRoom(ctx context.Context, name string, ownerID uuid.UUI
 }
 
 // GetAllRooms
-func (r *PartRepo) GetAllRooms(ctx context.Context, userID uuid.UUID) ([]*m.Room, error) {
+func (r *PartRepo) GetAllRooms(ctx context.Context, userID uuid.UUID, search string) ([]*m.Room, error) {
 	query := `
 		SELECT r.id, r.name, r.owner_id, r.created_at, r.is_private,
 		       (NOT r.is_private
 		        OR r.owner_id = $1
 		        OR EXISTS (SELECT 1 FROM room_users ru WHERE ru.room_id = r.id AND ru.user_id = $1))
 		FROM rooms r
+		WHERE $2 = '' OR r.name ILIKE '%' || $2 || '%'
 		ORDER BY r.created_at DESC`
-	rows, err := r.db.QueryContext(ctx, query, userID)
+	rows, err := r.db.QueryContext(ctx, query, userID, search)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return nil, fmt.Errorf("GetAllRooms cancelled: %w", err)

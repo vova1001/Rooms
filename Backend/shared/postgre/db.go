@@ -156,6 +156,21 @@ func Migrate(db *sql.DB) error {
 	log.Println("Table 'bookings' ready")
 
 	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS payments(
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			booking_id UUID UNIQUE REFERENCES bookings(id) ON DELETE SET NULL,
+			recipient_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			amount_minor BIGINT NOT NULL,
+			currency CHAR(3) NOT NULL,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)
+	`)
+	if err != nil {
+		return fmt.Errorf("create payments failed: %w", err)
+	}
+	log.Println("Table 'payments' ready")
+
+	_, err = db.Exec(`
 		CREATE TABLE IF NOT EXISTS notifications(
 			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 			user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,

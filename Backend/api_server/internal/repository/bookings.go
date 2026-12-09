@@ -29,16 +29,17 @@ func (r *PartRepo) JoinEvent(ctx context.Context, eventID, userID uuid.UUID) (m.
 	}
 	defer tx.Rollback()
 
-	var title string
+	var title, currency string
 	var startsAt time.Time
 	var capacity int
+	var priceMinor int64
 	var ownerID uuid.UUID
 	err = tx.QueryRowContext(ctx, `
-		SELECT title, starts_at, capacity, creator_id
+		SELECT title, starts_at, capacity, creator_id, price_minor, currency
 		FROM events
 		WHERE id = $1 AND status = 'active'
 		FOR UPDATE`, eventID,
-	).Scan(&title, &startsAt, &capacity, &ownerID)
+	).Scan(&title, &startsAt, &capacity, &ownerID, &priceMinor, &currency)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return m.Booking{}, ErrEventNotFound
@@ -64,12 +65,17 @@ func (r *PartRepo) JoinEvent(ctx context.Context, eventID, userID uuid.UUID) (m.
 		}
 	}
 
+	bookingStatus := "pending"
+	if priceMinor > 0 {
+		bookingStatus = "confirmed"
+	}
+
 	var b m.Booking
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO bookings (event_id, user_id)
-		VALUES ($1, $2)
+		INSERT INTO bookings (event_id, user_id, status)
+		VALUES ($1, $2, $3)
 		ON CONFLICT (event_id, user_id) DO NOTHING
-		RETURNING id, event_id, user_id, status, created_at, updated_at`, eventID, userID,
+		RETURNING id, event_id, user_id, status, created_at, updated_at`, eventID, userID, bookingStatus,
 	).Scan(&b.ID, &b.EventID, &b.UserID, &b.Status, &b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -78,10 +84,24 @@ func (r *PartRepo) JoinEvent(ctx context.Context, eventID, userID uuid.UUID) (m.
 		return m.Booking{}, fmt.Errorf("insert booking: %w", err)
 	}
 
+	notificationType := "booking_request"
+	notificationText := "Новая заявка на событие «" + title + "»"
+	if priceMinor > 0 {
+		var username string
+		if err = tx.QueryRowContext(ctx, `SELECT username FROM users WHERE id = $1`, userID).Scan(&username); err != nil {
+			return m.Booking{}, fmt.Errorf("get buyer username: %w", err)
+		}
+		if err = savePayment(ctx, tx, b.ID, ownerID, priceMinor, currency); err != nil {
+			return m.Booking{}, err
+		}
+		notificationType = "booking_purchased"
+		notificationText = username + " купил проход на событие «" + title + "»"
+	}
+
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO notifications (user_id, booking_id, type, text)
-		VALUES ($1, $2, 'booking_request', $3)`,
-		ownerID, b.ID, "Новая заявка на событие «"+title+"»",
+		VALUES ($1, $2, $3, $4)`,
+		ownerID, b.ID, notificationType, notificationText,
 	)
 	if err != nil {
 		return m.Booking{}, fmt.Errorf("insert notification: %w", err)

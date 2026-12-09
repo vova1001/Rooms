@@ -42,6 +42,7 @@ func (h *PartHandler) RegisterRoutes(r *http.ServeMux) {
 	r.Handle("GET /profile", h.MiddlAuth(http.HandlerFunc(h.Profile)))
 	r.Handle("GET /profile/bookings", h.MiddlAuth(http.HandlerFunc(h.GetMyBookings)))
 	r.Handle("GET /profile/events", h.MiddlAuth(http.HandlerFunc(h.GetMyEvents)))
+	r.Handle("GET /profile/balance", h.MiddlAuth(http.HandlerFunc(h.GetOwnerBalance)))
 	r.Handle("PATCH /profile", h.MiddlAuth(http.HandlerFunc(h.ChangeProfile)))
 	r.Handle("GET /events", h.MiddlAuth(http.HandlerFunc(h.ListEvents)))
 	r.Handle("PATCH /events/{id}", h.MiddlAuth(http.HandlerFunc(h.UpdateEvent)))
@@ -246,7 +247,7 @@ func (h *PartHandler) GetAllRooms(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rooms, err := h.service.GetAllRooms(r.Context(), userID)
+	rooms, err := h.service.GetAllRooms(r.Context(), userID, r.URL.Query().Get("q"))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
