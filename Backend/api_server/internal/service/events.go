@@ -165,6 +165,10 @@ func (s *PartService) GetOwnerEvents(ctx context.Context, ownerID uuid.UUID, roo
 	return s.repo.GetOwnerEvents(ctx, ownerID, room)
 }
 
+func (s *PartService) CancelBooking(ctx context.Context, bookingID, userID uuid.UUID) error {
+	return s.repo.CancelBooking(ctx, bookingID, userID)
+}
+
 func (s *PartService) DecideBooking(ctx context.Context, bookingID, ownerID uuid.UUID, status string) (m.Booking, error) {
 	if status != "confirmed" && status != "rejected" {
 		return m.Booking{}, fmt.Errorf("%w: status must be confirmed or rejected", ErrValidation)
