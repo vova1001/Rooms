@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -202,8 +203,26 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for {
+		_ = conn.SetReadDeadline(time.Now().Add(time.Second))
 		_, msg, err := conn.ReadMessage()
 		if err != nil {
+			if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
+				exists, allowed, accessErr := h.s.CheckRoomAccess(ctx, roomID, userID)
+				if accessErr != nil {
+					log.Printf("recheck room access room=%s user=%s: %v", roomID, userID, accessErr)
+					continue
+				}
+				if !exists || !allowed {
+					title, _ := h.s.GetCurrentEventTitle(ctx, roomID)
+					text := "Доступ к комнате закрыт"
+					if title != "" {
+						text = "Началось событие «" + title + "». Если вы не состоите в нём, зайдите через профиль."
+					}
+					_ = client.Send(map[string]string{"type": "room.access.denied", "error": text})
+					return
+				}
+				continue
+			}
 			log.Printf("%s disconnected", userID)
 			break
 		}

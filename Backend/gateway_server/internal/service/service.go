@@ -64,3 +64,7 @@ func (s Service) Leave(ctx context.Context, roomId, userId string) error {
 func (s Service) CheckRoomAccess(ctx context.Context, roomID, userID string) (bool, bool, error) {
 	return s.repo.CheckRoomAccess(ctx, roomID, userID)
 }
+
+func (s Service) GetCurrentEventTitle(ctx context.Context, roomID string) (string, error) {
+	return s.repo.GetCurrentEventTitle(ctx, roomID)
+}
