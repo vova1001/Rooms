@@ -160,19 +160,31 @@ func (r *PartRepo) GetAllRooms(ctx context.Context, userID uuid.UUID, search str
 			return nil, fmt.Errorf("redis pipeline error: %w", err)
 		}
 
-		for _, cmd := range cmds {
+		for userID, cmd := range cmds {
 			userMap, err := cmd.Result()
 			if err != nil {
 				return nil, fmt.Errorf("redis cmd error: %w", err)
 			}
+			if len(userMap) == 0 {
+				if err := r.rdb.SRem(ctx, "room:"+rm.ID.String()+":users", userID).Err(); err != nil {
+					return nil, fmt.Errorf("redis cleanup stale user: %w", err)
+				}
+				continue
+			}
 
 			id, err := uuid.Parse(userMap["id"])
 			if err != nil {
-				return nil, fmt.Errorf("invalid uuid: %w", err)
+				if err := r.rdb.SRem(ctx, "room:"+rm.ID.String()+":users", userID).Err(); err != nil {
+					return nil, fmt.Errorf("redis cleanup invalid user id: %w", err)
+				}
+				continue
 			}
 			createdAtUser, err := time.Parse(time.RFC3339Nano, userMap["created_at"])
 			if err != nil {
-				return nil, fmt.Errorf("parse user created_at error: %w", err)
+				if err := r.rdb.SRem(ctx, "room:"+rm.ID.String()+":users", userID).Err(); err != nil {
+					return nil, fmt.Errorf("redis cleanup invalid user time: %w", err)
+				}
+				continue
 			}
 
 			ru = append(ru, m.RoomUser{
