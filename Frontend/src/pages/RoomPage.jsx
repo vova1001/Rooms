@@ -24,15 +24,44 @@ function RoomLoadingScreen({ startedAt, onLeave, children }) {
 
 function ConnectedRoom({ room, user, refreshSession, onLeave, onRetry, onPrivacyChange, onAccessRequired, startedAt }) {
   const { connection, status, error, chat } = useGatewayJoin({ roomId: room.id, user });
+  const accessRevoked = useRef(false);
+  if (status === 'denied') accessRevoked.current = true;
+  const leaveConnectedRoom = useCallback(() => {
+    if (!accessRevoked.current) onLeave();
+  }, [onLeave]);
   useEffect(() => {
-    if (!error || connection) return;
+    if (status !== 'error' && status !== 'closed') return;
     let active = true;
-    checkRoomEntry(room.id).then((result) => {
-      if (active && result.stage !== 'allowed') onAccessRequired(result);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [error, connection, room.id, onAccessRequired]);
-  if (connection) return <RoomExperience room={room} user={user} connection={connection} chat={chat} onLeave={onLeave} refreshSession={refreshSession} onPrivacyChange={onPrivacyChange} />;
+    let checking = false;
+    async function recheck() {
+      if (!active || checking) return;
+      checking = true;
+      try {
+        const result = await checkRoomEntry(room.id);
+        if (active && result.stage !== 'allowed') {
+          accessRevoked.current = true;
+          onAccessRequired(result);
+        }
+      } catch {} finally { checking = false; }
+    }
+    recheck();
+    if (!connection) return () => { active = false; };
+    const timer = window.setInterval(recheck, 30000);
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
+  }, [status, connection, room.id, onAccessRequired]);
+  if (status === 'denied') return <RoomEntryLayout onLeave={onLeave}>
+    <LockKeyhole size={28} />
+    <span className="eyebrow">Доступ ограничен</span>
+    <h1>{room.name}</h1>
+    <p role="alert">{error}</p>
+    <div className="room-entry-actions">
+      <Link className="primary-button" to="/profile">Мои мероприятия</Link>
+      <button className="secondary-button" type="button" onClick={onRetry}>Проверить доступ</button>
+    </div>
+  </RoomEntryLayout>;
+  if (connection) return <RoomExperience room={room} user={user} connection={connection} chat={chat} onLeave={leaveConnectedRoom} refreshSession={refreshSession} onPrivacyChange={onPrivacyChange} />;
   const Layout = error || status === 'closed' ? RoomEntryLayout : RoomLoadingScreen;
   return <Layout onLeave={onLeave} startedAt={startedAt}>
     <div className="signal-animation"><span /><span /><span /></div>

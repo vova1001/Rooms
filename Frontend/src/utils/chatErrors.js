@@ -9,6 +9,7 @@ export function getChatError(message) {
 }
 
 export function getRoomConnectionError(message) {
+  if (message === 'event access required') return 'Сервер закрыл доступ к комнате. Во время мероприятия вход доступен только организатору и участникам с подтверждённой записью.';
   if (message === 'room not found') return 'Комната больше недоступна.';
   if (message === 'room code required') return 'Для входа в эту комнату нужен код.';
   if (message === 'unauthorized') return 'Сессия истекла. Войдите снова.';

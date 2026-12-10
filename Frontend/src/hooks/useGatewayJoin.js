@@ -38,6 +38,7 @@ export function useGatewayJoin({ roomId, user, enabled = true }) {
     if (!enabled || !roomId || !user?.id) return undefined;
 
     setStatus('connecting');
+    setConnection(null);
     setError('');
     setMessages([]);
     setHasMore(true);
@@ -75,6 +76,19 @@ export function useGatewayJoin({ roomId, user, enabled = true }) {
       if (socketRef.current !== socket) return;
       try {
         const message = JSON.parse(event.data);
+
+        if (message.type === 'room.access.denied') {
+          socketRef.current = null;
+          setConnection(null);
+          setStatus('denied');
+          setError(getRoomConnectionError('event access required'));
+          setSocketOpen(false);
+          setLoadingOlder(false);
+          setHasMore(false);
+          setMessages([]);
+          socket.close(4003, 'room access denied');
+          return;
+        }
 
         // --- события чата ---
         if (message.type === 'message.created') {
