@@ -1,7 +1,7 @@
 import { Plus, RefreshCw, Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { createRoom, getRooms } from '../api/http';
+import { createRoom } from '../api/http';
 import CreateRoomPanel from '../components/CreateRoomPanel';
 import RoomCard from '../components/RoomCard';
 import Sidebar from '../components/Sidebar';
@@ -9,20 +9,20 @@ import { getStoredUser } from '../utils/session';
 import { normalizeRoom } from '../utils/rooms';
 import { useSearchParams } from 'react-router-dom';
 import EventsPanel from '../components/EventsPanel';
-
-let roomCache = { userId: null, items: [] };
+import useRoomSearch from '../hooks/useRoomSearch';
+import { getRequestError } from '../utils/requestErrors';
 
 export default function HomePage({ refreshSession }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const eventsOpen = searchParams.get('tab') === 'events';
   const user = getStoredUser();
-  const [rooms, setRooms] = useState(() => roomCache.userId === user?.id ? roomCache.items : []);
   const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(true);
+  const { rooms, loading, error, reload } = useRoomSearch(query, user?.id, refreshSession);
+  const hasQuery = Boolean(query.trim());
   const [creating, setCreating] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [error, setError] = useState('');
+  const [createError, setCreateError] = useState('');
 
   async function handleUnauthorized(err) {
     if (err?.status !== 401) return false;
@@ -33,31 +33,6 @@ export default function HomePage({ refreshSession }) {
     return true;
   }
 
-  async function loadRooms() {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await getRooms();
-      const items = (Array.isArray(data) ? data : []).map(normalizeRoom);
-      roomCache = { userId: user?.id, items };
-      setRooms(items);
-    } catch (err) {
-      if (!(await handleUnauthorized(err))) setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadRooms();
-  }, []);
-
-  const filteredRooms = useMemo(() => {
-    const value = query.trim().toLowerCase();
-    if (!value) return rooms;
-    return rooms.filter((room) => room.name.toLowerCase().includes(value));
-  }, [query, rooms]);
-
   function joinRoom(room) {
     sessionStorage.setItem(`room:${room.id}`, JSON.stringify(room));
     navigate(`/rooms/${room.id}`);
@@ -65,19 +40,14 @@ export default function HomePage({ refreshSession }) {
 
   async function handleCreate(name) {
     setCreating(true);
-    setError('');
+    setCreateError('');
     try {
       const created = normalizeRoom(await createRoom(name, user?.id));
-      setRooms((current) => {
-        const items = [created, ...current.filter((room) => room.id !== created.id)];
-        roomCache = { userId: user?.id, items };
-        return items;
-      });
       setPanelOpen(false);
       joinRoom(created);
       return true;
     } catch (err) {
-      if (!(await handleUnauthorized(err))) setError(err.message);
+      if (!(await handleUnauthorized(err))) setCreateError(getRequestError(err, 'Не удалось создать комнату. Попробуйте ещё раз.'));
       return false;
     } finally {
       setCreating(false);
@@ -103,28 +73,28 @@ export default function HomePage({ refreshSession }) {
         <section className="toolbar">
           <label className="search-box">
             <Search size={19} />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск комнат" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск комнат" aria-label="Поиск комнат" />
           </label>
-          <button className="icon-button" onClick={loadRooms} type="button" aria-label="Обновить">
+          <button className="icon-button" onClick={reload} type="button" aria-label="Обновить список комнат" disabled={loading}>
             <RefreshCw size={19} className={loading ? 'spin' : ''} />
           </button>
         </section>
 
-        {error && <div className="error-banner">{error}</div>}
+        {(error || createError) && <div className="error-banner room-search-error" role="alert">{error || createError}</div>}
 
-        <section className="room-grid">
-          {filteredRooms.map((room) => (
+        <section className="room-grid" aria-busy={loading}>
+          {rooms.map((room) => (
             <RoomCard key={room.id} room={room} onJoin={joinRoom} />
           ))}
         </section>
 
-        {loading && !rooms.length && <div className="empty-state room-list-loading"><div className="loader" /><h2>Ищем комнаты</h2></div>}
-        {!loading && !filteredRooms.length && (
+        {loading && !rooms.length && <div className="empty-state room-list-loading" role="status"><div className="loader" /><h2>Ищем комнаты</h2></div>}
+        {!loading && !error && !rooms.length && (
           <div className="empty-state">
             <span className="empty-icon"><Plus size={25} /></span>
-            <h2>{query ? 'Ничего не найдено' : 'Пока здесь тихо'}</h2>
-            <p>{query ? 'Попробуйте другое название.' : 'Создайте первую комнату и пригласите людей.'}</p>
-            {!query && <button className="secondary-button" onClick={() => setPanelOpen(true)} type="button">Создать комнату</button>}
+            <h2>{hasQuery ? 'Ничего не найдено' : 'Пока здесь тихо'}</h2>
+            <p>{hasQuery ? 'Попробуйте другое название.' : 'Создайте первую комнату и пригласите людей.'}</p>
+            {!hasQuery && <button className="secondary-button" onClick={() => setPanelOpen(true)} type="button">Создать комнату</button>}
           </div>
         )}
         </>}

@@ -103,8 +103,11 @@ export function updateProfile(fields) {
   });
 }
 
-export function getRooms() {
-  return request('/rooms');
+export function getRooms(query = '', { signal } = {}) {
+  const search = query.trim();
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  return request(`/rooms${params.size ? `?${params}` : ''}`, { signal });
 }
 
 export function unlockRoom(roomId, password) {

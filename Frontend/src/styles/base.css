@@ -180,6 +180,7 @@ button.profile-block:hover, button.profile-block.active { border-color: rgba(166
 .search-box { height: 45px; flex: 1; display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 0 14px; color: var(--muted); }
 .search-box input { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 15px; }
+.room-search-error { margin-bottom: 16px; }
 .room-card { min-height: 235px; text-align: left; padding: 22px; color: var(--text); border-radius: 19px; border: 1px solid var(--border); background: linear-gradient(145deg, #15191f, #101319); display: flex; flex-direction: column; justify-content: space-between; transition: .23s ease; }
 .room-card:hover { transform: translateY(-4px); border-color: rgba(166,255,98,.25); box-shadow: 0 24px 55px rgba(0,0,0,.25); }
 .room-card-top { display: flex; justify-content: space-between; align-items: center; }
