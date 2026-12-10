@@ -10,14 +10,26 @@ import (
 )
 
 var (
-	ErrInvalidRoomCode = errors.New("invalid room code")
-	ErrTooManyAttempts = errors.New("too many attempts")
+	ErrInvalidRoomCode   = errors.New("invalid room code")
+	ErrTooManyAttempts   = errors.New("too many attempts")
+	ErrEventAccessDenied = errors.New("event access denied")
 )
 
 func (s *PartService) UnlockRoom(ctx context.Context, roomID, userID uuid.UUID, password string) error {
 	isPrivate, ownerID, passHash, err := s.repo.GetRoomLock(ctx, roomID)
 	if err != nil {
 		return err
+	}
+
+	current, allowed, err := s.repo.CheckCurrentEventAccess(ctx, roomID, userID)
+	if err != nil {
+		return err
+	}
+	if current {
+		if !allowed {
+			return ErrEventAccessDenied
+		}
+		return nil
 	}
 
 	if isPrivate && ownerID != userID {

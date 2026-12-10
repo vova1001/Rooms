@@ -44,6 +44,10 @@ func (h *PartHandler) UnlockRoom(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid room code", http.StatusForbidden)
 			return
 		}
+		if errors.Is(err, service.ErrEventAccessDenied) {
+			http.Error(w, "event access required", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, service.ErrTooManyAttempts) {
 			http.Error(w, "too many attempts", http.StatusTooManyRequests)
 			return

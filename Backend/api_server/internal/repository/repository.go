@@ -101,11 +101,29 @@ func (r *PartRepo) CreateRoom(ctx context.Context, name string, ownerID uuid.UUI
 // GetAllRooms
 func (r *PartRepo) GetAllRooms(ctx context.Context, userID uuid.UUID, search string) ([]*m.Room, error) {
 	query := `
-		SELECT r.id, r.name, r.owner_id, r.created_at, r.is_private,
-		       (NOT r.is_private
-		        OR r.owner_id = $1
-		        OR EXISTS (SELECT 1 FROM room_users ru WHERE ru.room_id = r.id AND ru.user_id = $1))
+		WITH current_events AS (
+			SELECT DISTINCT room_id FROM events
+			WHERE status = 'active' AND starts_at <= NOW() AND ends_at > NOW()
+		)
+		SELECT r.id, r.name, r.owner_id, r.created_at,
+		       (r.is_private OR ce.room_id IS NOT NULL),
+		       CASE
+		           WHEN ce.room_id IS NOT NULL THEN r.owner_id = $1 OR EXISTS (
+		               SELECT 1 FROM bookings b
+		               JOIN events e ON e.id = b.event_id
+		               WHERE e.room_id = r.id
+		                 AND e.status = 'active'
+		                 AND e.starts_at <= NOW()
+		                 AND e.ends_at > NOW()
+		                 AND b.user_id = $1
+		                 AND b.status = 'confirmed'
+		           )
+		           ELSE NOT r.is_private
+		                OR r.owner_id = $1
+		                OR EXISTS (SELECT 1 FROM room_users ru WHERE ru.room_id = r.id AND ru.user_id = $1)
+		       END
 		FROM rooms r
+		LEFT JOIN current_events ce ON ce.room_id = r.id
 		WHERE $2 = '' OR r.name ILIKE '%' || $2 || '%'
 		ORDER BY r.created_at DESC`
 	rows, err := r.db.QueryContext(ctx, query, userID, search)
