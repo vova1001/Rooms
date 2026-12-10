@@ -101,7 +101,9 @@ export default function EventsPanel({ refreshSession, roomId, initialDate }) {
             <div className="event-card-meta"><span className="event-time-range"><Clock size={15} /><span>{formatEventTimeRange(event.starts_at, event.ends_at, timeZone)}</span></span><span className="event-price">{event.is_free ? 'Бесплатно' : new Intl.NumberFormat('ru-RU', { style: 'currency', currency: event.currency }).format(event.price_minor / 100)}</span></div>
             <h3>{event.title}</h3><p>{event.description}</p>
             <div className="event-room">{event.room.visibility === 'closed' && <Lock size={14} />}{event.room.name}{event.room.visibility === 'closed' && ' · вход по коду'}</div>
-            <EventBookingAction event={event} booking={applications.bookings[event.id]} isOrganizer={Boolean(applications.organized[event.id])} loading={applications.loading || Boolean(applications.loadError)} sending={Boolean(applications.pending[event.id])} error={applications.errors[event.id]} onJoin={join} />
+            <EventBookingAction event={event} booking={applications.bookings[event.id]} isOrganizer={Boolean(applications.organized[event.id])} loading={applications.loading || Boolean(applications.loadError)} sending={Boolean(applications.pending[event.id])} error={applications.errors[event.id]} onJoin={join} refreshSession={refreshSession}
+              onCancelled={(booking) => { applications.removeBooking(booking); setRetry((value) => value + 1); }}
+              onRefresh={() => { applications.reload(); setRetry((value) => value + 1); }} />
           </article>
         )) : !error && <div className="empty-state"><CalendarDays size={30} /><h3>{roomId ? 'В комнате пока нет встреч на этот день' : 'На этот день планов нет'}</h3><p>Выберите другую дату в календаре.</p></div>}
       </div>

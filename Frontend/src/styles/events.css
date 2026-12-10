@@ -170,6 +170,8 @@
 
 .event-booking-area { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
 .event-booking-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.event-booking-controls, .profile-booking .profile-booking-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.event-booking-controls .secondary-button, .profile-booking-actions .secondary-button { min-height: 42px; font-size: 13px; }
 .event-seat-count { color: var(--muted); font-size: 12px; }
 .event-booking-row .primary-button { font-size: 13px; min-height: 44px; }
 .event-booking-status { display: inline-flex; align-items: center; gap: 8px; padding: 11px 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-2); color: var(--muted); font-size: 13px; line-height: 1.5; }
@@ -180,6 +182,7 @@
 .event-booking-area .error-message { margin-top: 12px; }
 @media (max-width: 560px) {
   .event-booking-row { flex-direction: column; align-items: stretch; }
+  .event-booking-controls { justify-content: flex-start; }
   .event-booking-row .primary-button { width: 100%; }
 }
 

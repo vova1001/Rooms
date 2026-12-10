@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { getMyBookings } from '../api/http';
 import useProfileEventList from '../hooks/useProfileEventList';
 import { groupProfileBookings } from '../utils/bookings';
+import CancelBookingButton from './CancelBookingButton';
 
 const TABS = [
   {
@@ -44,8 +45,9 @@ function formatDateTime(value) {
 }
 
 export default function ProfileEvents({ refreshSession }) {
-  const { items: bookings, loading, error, reload } = useProfileEventList(getMyBookings, refreshSession);
+  const { items: bookings, loading, error, reload, updateItems } = useProfileEventList(getMyBookings, refreshSession);
   const [active, setActive] = useState('pending');
+  const [notice, setNotice] = useState('');
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -91,6 +93,7 @@ export default function ProfileEvents({ refreshSession }) {
       </div>
 
       {error && <div className="error-message profile-events-error" role="alert">{error}</div>}
+      {notice && <div className="event-created-note" role="status">{notice}</div>}
       {loading && !bookings.length ? <div className="profile-panel-empty" role="status"><div className="loader" /><span>Загружаем заявки…</span></div> : error && !bookings.length ? null : items.length === 0 ? (
         <div className="profile-panel-empty">
           <span className="empty-icon"><CalendarDays size={24} /></span>
@@ -106,7 +109,15 @@ export default function ProfileEvents({ refreshSession }) {
                 <span>{formatDateTime(booking.event.starts_at)} — {formatDateTime(booking.event.ends_at)}</span>
                 <span>{booking.event.room.name}</span>
               </div>
-              <span className={`profile-booking-status is-${active}`}>{active === 'past' ? 'Завершилось' : active === 'unresolved' ? 'Рассмотрение закрыто' : tab.label}</span>
+              <div className="profile-booking-actions">
+                <span className={`profile-booking-status is-${active}`}>{active === 'past' ? 'Завершилось' : active === 'unresolved' ? 'Рассмотрение закрыто' : tab.label}</span>
+                <CancelBookingButton booking={booking} event={booking.event} now={now} refreshSession={refreshSession} onRefresh={reload}
+                  onCancelled={(cancelled) => {
+                    updateItems((current) => current.filter((item) => item.id !== cancelled.id));
+                    setNotice('Заявка отменена.');
+                    reload();
+                  }} />
+              </div>
             </li>
           ))}
         </ul>

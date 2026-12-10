@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarPlus, Check, Clock, Ticket, X } from 'lucide-react';
 import { getBookingDisplayStatus } from '../utils/bookings';
+import CancelBookingButton from './CancelBookingButton';
 
 const statuses = {
   pending: { label: 'Заявка на рассмотрении', Icon: Clock },
@@ -9,7 +10,7 @@ const statuses = {
   unresolved: { label: 'Рассмотрение заявки закрыто', Icon: Clock },
 };
 
-export default function EventBookingAction({ event, booking, isOrganizer, loading, sending, error, onJoin }) {
+export default function EventBookingAction({ event, booking, isOrganizer, loading, sending, error, onJoin, onCancelled, onRefresh, refreshSession }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -28,10 +29,13 @@ export default function EventBookingAction({ event, booking, isOrganizer, loadin
     <div className="event-booking-area">
       <div className="event-booking-row">
         <span className="event-seat-count">{event.capacity > 0 ? `${event.participants_count} из ${event.capacity} мест занято` : 'Без ограничения мест'}</span>
-        {isOrganizer ? <span className="event-booking-status is-confirmed"><Check size={16} />Вы организатор</span>
-          : status ? <span className={`event-booking-status is-${displayStatus}`} role="status"><status.Icon size={16} />{status.label}</span>
-          : booking ? <span className="event-booking-status" role="status">Запись уже оформлена</span>
-          : <button className="primary-button" type="button" disabled={loading || sending || started || full} onClick={() => onJoin(event)}><ActionIcon size={17} />{sending ? event.is_free ? 'Отправляем…' : 'Оформляем…' : started ? 'Запись закрыта' : full ? 'Мест нет' : loading ? 'Проверяем записи…' : actionLabel}</button>}
+        <div className="event-booking-controls">
+          {isOrganizer ? <span className="event-booking-status is-confirmed"><Check size={16} />Вы организатор</span>
+            : status ? <span className={`event-booking-status is-${displayStatus}`} role="status"><status.Icon size={16} />{status.label}</span>
+            : booking ? <span className="event-booking-status" role="status">Запись уже оформлена</span>
+            : <button className="primary-button" type="button" disabled={loading || sending || started || full} onClick={() => onJoin(event)}><ActionIcon size={17} />{sending ? event.is_free ? 'Отправляем…' : 'Оформляем…' : started ? 'Запись закрыта' : full ? 'Мест нет' : loading ? 'Проверяем записи…' : actionLabel}</button>}
+          {!isOrganizer && booking && <CancelBookingButton booking={booking} event={event} now={now} disabled={loading || sending} refreshSession={refreshSession} onCancelled={onCancelled} onRefresh={onRefresh} />}
+        </div>
       </div>
       {!isOrganizer && !booking && !started && !full && !loading && <p className="event-booking-hint">{event.is_free ? 'Заявку рассмотрит организатор.' : 'Тестовая покупка: реальные деньги не списываются. Участие подтверждается сразу.'}</p>}
       {!isOrganizer && error && <div className="error-message" role="alert">{error}</div>}

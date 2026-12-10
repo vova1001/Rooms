@@ -1,3 +1,7 @@
+export function canCancelBooking(booking, event, now = Date.now()) {
+  return Boolean(booking?.id && event?.is_free && ['pending', 'confirmed'].includes(booking.status) && Date.parse(event.starts_at) > now);
+}
+
 export function getBookingDisplayStatus(booking, event, now = Date.now()) {
   return booking.status === 'pending' && Date.parse(event?.starts_at) <= now ? 'unresolved' : booking.status;
 }

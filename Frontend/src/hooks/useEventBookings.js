@@ -80,5 +80,18 @@ export default function useEventBookings(refreshSession) {
       if (active.current) setPending((current) => ({ ...current, [event.id]: false }));
     }
   }
-  return { bookings, organized, loading, loadError, pending, errors, reload, join };
+  function removeBooking(booking) {
+    version.current++;
+    reloadInFlight.current = null;
+    setLoading(false);
+    setErrors((current) => ({ ...current, [booking.event_id]: '' }));
+    setBookings((current) => {
+      if (current[booking.event_id]?.id !== booking.id) return current;
+      const next = { ...current };
+      delete next[booking.event_id];
+      return next;
+    });
+    reload(true);
+  }
+  return { bookings, organized, loading, loadError, pending, errors, reload, join, removeBooking };
 }

@@ -159,6 +159,10 @@ export function decideBooking(bookingId, status) {
   });
 }
 
+export function cancelBooking(bookingId) {
+  return request(`/bookings/${encodeURIComponent(bookingId)}`, { method: 'DELETE' });
+}
+
 export function joinEvent(eventId) {
   return request(`/events/${encodeURIComponent(eventId)}/join`, { method: 'POST' });
 }
