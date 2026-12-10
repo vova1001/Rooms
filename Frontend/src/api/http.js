@@ -91,6 +91,10 @@ export function getProfile() {
   return request('/profile');
 }
 
+export function getOwnerBalance() {
+  return request('/profile/balance');
+}
+
 // Отправляет только изменённые поля: { username?, bio? }
 export function updateProfile(fields) {
   return request('/profile', {

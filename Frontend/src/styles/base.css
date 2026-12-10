@@ -104,6 +104,10 @@ button.profile-block:hover, button.profile-block.active { border-color: rgba(166
 .profile-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .profile-panel-head h2 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
 .profile-panel-head p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.profile-balance .profile-panel-head > div { min-width: 0; overflow-wrap: anywhere; }
+.profile-balance-amount { margin: 24px 0 0; color: var(--accent); font-size: clamp(30px, 6vw, 44px); font-weight: 800; line-height: 1.3; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.profile-balance-loading { display: flex; align-items: center; gap: 12px; margin-top: 24px; color: var(--muted); font-size: 14px; }
+.profile-balance .error-message { margin-top: 16px; }
 .profile-tabs { display: flex; gap: 6px; margin-top: 22px; padding: 5px; border-radius: 15px; background: #0d1015; border: 1px solid var(--border); overflow-x: auto; }
 .profile-event-tabs { color-scheme: dark; scrollbar-width: thin; scrollbar-color: #424b59 #0d1015; }
 .profile-event-tabs:hover { scrollbar-color: var(--accent) #0d1015; }

@@ -5,6 +5,7 @@ import { getProfile, updateProfile } from '../api/http';
 import Avatar from '../components/Avatar';
 import ProfileEvents from '../components/ProfileEvents';
 import OrganizerEvents from '../components/OrganizerEvents';
+import ProfileBalance from '../components/ProfileBalance';
 import Sidebar from '../components/Sidebar';
 import { getStoredUser, saveUser } from '../utils/session';
 
@@ -250,6 +251,7 @@ export default function ProfilePage({ refreshSession }) {
             </section>
 
             <ProfileEvents refreshSession={refreshSession} />
+            <ProfileBalance refreshSession={refreshSession} />
             <OrganizerEvents refreshSession={refreshSession} />
           </div>
         )}
