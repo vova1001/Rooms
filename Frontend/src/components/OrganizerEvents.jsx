@@ -4,6 +4,7 @@ import { decideBooking, getMyEvents } from '../api/http';
 import useProfileEventList from '../hooks/useProfileEventList';
 import Avatar from './Avatar';
 import EventManagement from './EventManagement';
+import EventRoomEntry from './EventRoomEntry';
 import { getBookingDisplayStatus, groupOrganizerEvents } from '../utils/bookings';
 
 const labels = { pending: 'Ожидает решения', confirmed: 'Принята', rejected: 'Отклонена', unresolved: 'Без решения' };
@@ -84,6 +85,7 @@ export default function OrganizerEvents({ refreshSession, roomId }) {
             </span>
             <ChevronDown size={20} className="organizer-event-chevron" />
           </button>
+          {!roomId && <div className="event-entry-actions"><EventRoomEntry event={event} isOrganizer now={now} disabled={Boolean(error)} /></div>}
           <div id={`event-requests-${event.id}`} hidden={selectedEventId !== event.id}>
           {selectedEventId === event.id && <EventManagement event={event} now={now} disabled={loading} busyWithBookings={event.bookings.some((booking) => pending[booking.id])} refreshSession={refreshSession}
             onBusyChange={(busy) => {

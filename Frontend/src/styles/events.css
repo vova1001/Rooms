@@ -169,6 +169,8 @@
 @media (max-width: 560px) { .create-event-dialog .event-date-input-row input { font-size: 16px; } }
 
 .event-booking-area { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
+.event-room-entry { text-decoration: none; font-size: 13px; min-height: 42px; }
+.event-entry-actions:has(.event-room-entry) { margin-top: 18px; }
 .event-booking-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .event-booking-controls, .profile-booking .profile-booking-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 .event-booking-controls .secondary-button, .profile-booking-actions .secondary-button { min-height: 42px; font-size: 13px; }

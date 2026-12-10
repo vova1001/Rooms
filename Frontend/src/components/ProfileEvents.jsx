@@ -4,6 +4,7 @@ import { getMyBookings } from '../api/http';
 import useProfileEventList from '../hooks/useProfileEventList';
 import { groupProfileBookings } from '../utils/bookings';
 import CancelBookingButton from './CancelBookingButton';
+import EventRoomEntry from './EventRoomEntry';
 
 const TABS = [
   {
@@ -110,6 +111,7 @@ export default function ProfileEvents({ refreshSession }) {
                 <span>{booking.event.room.name}</span>
               </div>
               <div className="profile-booking-actions">
+                <EventRoomEntry event={booking.event} booking={booking} now={now} disabled={Boolean(error)} />
                 <span className={`profile-booking-status is-${active}`}>{active === 'past' ? 'Завершилось' : active === 'unresolved' ? 'Рассмотрение закрыто' : tab.label}</span>
                 <CancelBookingButton booking={booking} event={booking.event} now={now} refreshSession={refreshSession} onRefresh={reload}
                   onCancelled={(cancelled) => {

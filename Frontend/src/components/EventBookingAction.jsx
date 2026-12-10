@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarPlus, Check, Clock, Ticket, X } from 'lucide-react';
 import { getBookingDisplayStatus } from '../utils/bookings';
 import CancelBookingButton from './CancelBookingButton';
+import EventRoomEntry from './EventRoomEntry';
 
 const statuses = {
   pending: { label: 'Заявка на рассмотрении', Icon: Clock },
@@ -35,6 +36,7 @@ export default function EventBookingAction({ event, booking, isOrganizer, loadin
             : booking ? <span className="event-booking-status" role="status">Запись уже оформлена</span>
             : <button className="primary-button" type="button" disabled={loading || sending || started || full} onClick={() => onJoin(event)}><ActionIcon size={17} />{sending ? event.is_free ? 'Отправляем…' : 'Оформляем…' : started ? 'Запись закрыта' : full ? 'Мест нет' : loading ? 'Проверяем записи…' : actionLabel}</button>}
           {!isOrganizer && booking && <CancelBookingButton booking={booking} event={event} now={now} disabled={loading || sending} refreshSession={refreshSession} onCancelled={onCancelled} onRefresh={onRefresh} />}
+          <EventRoomEntry event={event} booking={booking} isOrganizer={isOrganizer} now={now} disabled={loading} />
         </div>
       </div>
       {!isOrganizer && !booking && !started && !full && !loading && <p className="event-booking-hint">{event.is_free ? 'Заявку рассмотрит организатор.' : 'Тестовая покупка: реальные деньги не списываются. Участие подтверждается сразу.'}</p>}

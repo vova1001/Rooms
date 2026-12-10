@@ -30,7 +30,7 @@ export default function useEventBookings(refreshSession) {
       const [items, ownedEvents] = await Promise.all([getMyBookings(), getMyEvents()]);
       if (!active.current || requestVersion !== version.current) return;
       setBookings(Object.fromEntries(items.map((item) => [item.event_id, item])));
-      setOrganized(Object.fromEntries(ownedEvents.map((event) => [event.id, true])));
+      setOrganized(Object.fromEntries(ownedEvents.map((event) => [event.id, event])));
       setLoadError('');
     } catch (err) {
       if (!active.current || requestVersion !== version.current) return;

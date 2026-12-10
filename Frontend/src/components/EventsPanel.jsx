@@ -4,6 +4,7 @@ import { getEvents } from '../api/http';
 import useEventBookings from '../hooks/useEventBookings';
 import EventBookingAction from './EventBookingAction';
 import { formatEventTimeRange, getEventError } from '../utils/events';
+import { includeOngoingEvents } from '../utils/eventAccess';
 
 function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -18,9 +19,19 @@ export default function EventsPanel({ refreshSession, roomId, initialDate }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [now, setNow] = useState(Date.now);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const events = eventData?.date === selected && eventData.timeZone === timeZone && eventData.roomId === roomId ? eventData.items : [];
+  const items = eventData?.date === selected && eventData.timeZone === timeZone && eventData.roomId === roomId ? eventData.items : [];
+  const events = includeOngoingEvents(items, applications.bookings, applications.organized, selected, timeZone, roomId, now);
   const loadError = error || applications.loadError;
+
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const timer = window.setInterval(update, 15000);
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', update); };
+  }, []);
 
   useEffect(() => {
     const now = new Date();
