@@ -14,6 +14,10 @@
   .room-list-loading { animation: room-loading-reveal 0s .3s both; }
 }
 .room-unlock-form input { width: 100%; min-width: 0; }
+.room-entry-actions, .room-card-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+.room-entry-actions .primary-button { text-decoration: none; }
+.room-card-bottom { justify-content: space-between; }
+.room-entry-label { color: var(--accent); font-size: 13px; }
 .connecting-card .error-message { color: #ff8b8b; }
 .create-event-dialog.room-privacy-dialog { width: min(480px, calc(100% - 24px)); }
 .room-privacy-dialog h2 { overflow-wrap: anywhere; }

@@ -114,6 +114,11 @@ export function getRooms(query = '', { signal } = {}) {
   return request(`/rooms${params.size ? `?${params}` : ''}`, { signal });
 }
 
+export function getRoomAvailability(roomId, date, timeZone) {
+  const params = new URLSearchParams({ date, time_zone: timeZone });
+  return request(`/rooms/${encodeURIComponent(roomId)}/availability?${params}`);
+}
+
 export function unlockRoom(roomId, password) {
   return request(`/rooms/${encodeURIComponent(roomId)}/unlock`, {
     method: 'POST', body: JSON.stringify({ password }),

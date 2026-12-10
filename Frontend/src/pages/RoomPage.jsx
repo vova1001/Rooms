@@ -1,12 +1,13 @@
 import { ArrowLeft, LockKeyhole } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { getRooms, unlockRoom } from '../api/http';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { unlockRoom } from '../api/http';
 import Logo from '../components/Logo';
 import RoomExperience from '../components/RoomExperience';
 import { useGatewayJoin } from '../hooks/useGatewayJoin';
 import { getStoredUser } from '../utils/session';
-import { normalizeRoom } from '../utils/rooms';
+import { checkRoomEntry } from '../utils/roomAccess';
+import { getErrorMessage, getRequestError } from '../utils/requestErrors';
 
 function RoomLoadingScreen({ startedAt, onLeave, children }) {
   const [visible, setVisible] = useState(() => Date.now() - startedAt >= 250);
@@ -26,9 +27,8 @@ function ConnectedRoom({ room, user, refreshSession, onLeave, onRetry, onPrivacy
   useEffect(() => {
     if (!error || connection) return;
     let active = true;
-    getRooms().then((rooms) => {
-      const found = rooms.map(normalizeRoom).find((item) => item.id === room.id);
-      if (active && found?.isPrivate && !found.hasAccess) onAccessRequired(found);
+    checkRoomEntry(room.id).then((result) => {
+      if (active && result.stage !== 'allowed') onAccessRequired(result);
     }).catch(() => {});
     return () => { active = false; };
   }, [error, connection, room.id, onAccessRequired]);
@@ -61,25 +61,39 @@ function RoomEntry({ roomId, refreshSession }) {
   const active = useRef(false);
   const inFlight = useRef(false);
   const version = useRef(0);
+  const checking = useRef(null);
   const startedAt = useRef(Date.now());
-  const requireCode = useCallback((found) => { setRoom(found); setStage('code'); setError('Для входа в эту комнату нужен код.'); }, []);
+  const requireAccess = useCallback(({ room, stage }) => {
+    version.current++;
+    setRoom(room);
+    setStage(stage);
+    setPassword('');
+    setError(stage === 'missing' ? 'Комната не найдена.' : '');
+  }, []);
   const leave = () => navigate('/');
-  const load = useCallback(async () => {
-    startedAt.current = Date.now();
+  const load = useCallback(async (background = false) => {
+    if (background && (inFlight.current || checking.current !== null)) return;
+    if (!background) { startedAt.current = Date.now(); setStage('loading'); setError(''); }
     const current = ++version.current;
-    setStage('loading');
-    setError('');
+    checking.current = current;
     try {
-      const rooms = await getRooms();
+      const { room: found, stage: nextStage } = await checkRoomEntry(roomId);
       if (!active.current || current !== version.current) return;
-      const found = rooms.map(normalizeRoom).find((item) => item.id === roomId);
       if (!found) { setStage('missing'); setError('Комната не найдена.'); return; }
       setRoom(found);
-      setStage(found.isPrivate && !found.hasAccess ? 'code' : 'allowed');
+      setStage(nextStage);
+      if (nextStage !== 'code') setPassword('');
+      setError('');
     } catch (err) {
       if (!active.current || current !== version.current) return;
       if (err.status === 401) await refreshSession();
-      if (active.current && current === version.current) { setStage('error'); setError('Не удалось проверить доступ к комнате. Попробуйте ещё раз.'); }
+      if (active.current && current === version.current) {
+        if (err.status === 404) setStage('missing');
+        else if (!background) setStage('error');
+        setError(err.status === 404 ? 'Комната не найдена.' : getRequestError(err, 'Не удалось проверить доступ к комнате. Попробуйте ещё раз.'));
+      }
+    } finally {
+      if (checking.current === current) checking.current = null;
     }
   }, [roomId, refreshSession]);
   useEffect(() => {
@@ -87,36 +101,57 @@ function RoomEntry({ roomId, refreshSession }) {
     load();
     return () => { active.current = false; version.current++; };
   }, [load]);
+  useEffect(() => {
+    if (stage !== 'code' && stage !== 'event') return;
+    const update = () => { if (document.visibilityState === 'visible') load(true); };
+    const timer = window.setInterval(update, 30000);
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', update); };
+  }, [stage, load]);
   async function submit(event) {
     event.preventDefault();
-    if (!password || inFlight.current) return;
+    if (!password || inFlight.current || stage !== 'code') return;
     inFlight.current = true;
+    version.current++;
     setSaving(true);
     setError('');
     try {
       await unlockRoom(roomId, password);
       if (!active.current) return;
-      startedAt.current = Date.now();
       setPassword('');
-      setRoom((current) => ({ ...current, hasAccess: true }));
-      setStage('allowed');
+      await load();
     } catch (err) {
       if (!active.current) return;
       if (err.status === 401) await refreshSession();
       if (!active.current) return;
+      if (getErrorMessage(err) === 'event access required') {
+        setStage('event');
+        setPassword('');
+        return;
+      }
       if (err.status === 404) setStage('missing');
-      setError(err.status === 403 ? 'Неверный код комнаты.' : err.status === 429 ? 'Слишком много попыток. Подождите и попробуйте позже.' : err.status === 404 ? 'Комната не найдена.' : 'Не удалось проверить код. Попробуйте ещё раз.');
+      setError(getErrorMessage(err) === 'invalid room code' ? 'Неверный код комнаты.' : err.status === 429 ? 'Слишком много попыток. Подождите и попробуйте позже.' : err.status === 404 ? 'Комната не найдена.' : getRequestError(err, 'Не удалось проверить код. Попробуйте ещё раз.'));
     } finally {
       inFlight.current = false;
       if (active.current) setSaving(false);
     }
   }
-  if (stage === 'allowed') return <ConnectedRoom room={room} user={user} refreshSession={refreshSession} onLeave={leave} onRetry={load} onAccessRequired={requireCode} startedAt={startedAt.current} onPrivacyChange={(isPrivate) => setRoom((current) => ({ ...current, isPrivate }))} />;
+  if (stage === 'allowed') return <ConnectedRoom room={room} user={user} refreshSession={refreshSession} onLeave={leave} onRetry={() => load()} onAccessRequired={requireAccess} startedAt={startedAt.current} onPrivacyChange={(isPrivate) => setRoom((current) => ({ ...current, isPrivate }))} />;
   if (stage === 'loading') return <RoomLoadingScreen startedAt={startedAt.current} onLeave={leave}><div className="loader" /><h1>Проверяем доступ</h1></RoomLoadingScreen>;
   return <RoomEntryLayout onLeave={leave}>
     <>
       {stage === 'code' && <LockKeyhole size={28} />}
       <h1>{room?.name || 'Вход в комнату'}</h1>
+      {stage === 'event' && <>
+        <span className="eyebrow">Идёт мероприятие</span>
+        <p>Сейчас в комнату могут войти только организатор и участники с подтверждённой записью. Код комнаты не даёт доступ к мероприятию.</p>
+        <p>После окончания мероприятия снова будут действовать обычные правила входа.</p>
+        <div className="room-entry-actions">
+          <Link className="primary-button" to="/profile">Мои мероприятия</Link>
+          <button className="secondary-button" type="button" onClick={() => load()}>Проверить доступ</button>
+        </div>
+      </>}
       {stage === 'code' && <><p>Это закрытая комната. Введите код, который вам передал организатор.</p>
         <form className="room-unlock-form" onSubmit={submit}>
           <label htmlFor="room-access-code">Код комнаты</label>
@@ -124,7 +159,7 @@ function RoomEntry({ roomId, refreshSession }) {
           <button className="primary-button full" type="submit" disabled={saving || !password}>{saving ? 'Проверяем…' : 'Войти в комнату'}</button>
         </form></>}
       {error && <p id="room-access-error" className="error-message" role="alert">{error}</p>}
-      {stage === 'error' && <button className="secondary-button" onClick={load} type="button">Попробовать снова</button>}
+      {stage === 'error' && <button className="secondary-button" onClick={() => load()} type="button">Попробовать снова</button>}
     </>
   </RoomEntryLayout>;
 }

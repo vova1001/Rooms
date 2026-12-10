@@ -12,6 +12,14 @@ export default function useRoomSearch(query, userId, refreshSession) {
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    const update = () => { if (document.visibilityState === 'visible') setRetry((value) => value + 1); };
+    const timer = window.setInterval(update, 30000);
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', update); };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     const controller = new AbortController();
     setRequest({ userId, query: search, loading: true, error: '' });
