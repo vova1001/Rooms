@@ -52,6 +52,10 @@ export async function getSession() {
   }
 }
 
+export function logout() {
+  return request('/auth/logout', { method: 'POST' });
+}
+
 export function sendEmailCode(email) {
   return request('/auth/email/send-code', {
     method: 'POST',

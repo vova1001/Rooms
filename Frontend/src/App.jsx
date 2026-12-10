@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { getSession } from './api/http';
+import { getSession, logout as logoutRequest } from './api/http';
 import Logo from './components/Logo';
 import AuthPage from './pages/AuthPage';
 import CreateUserPage from './pages/CreateUserPage';
@@ -30,21 +30,32 @@ function ProtectedRoute({ session, children }) {
 
 export default function App() {
   const [session, setSession] = useState({ status: 'loading' });
+  const sessionVersion = useRef(0);
 
   const refreshSession = useCallback(async () => {
+    const version = sessionVersion.current;
     setSession((current) => ({ ...current, status: current.status === 'loading' ? 'loading' : current.status }));
     try {
       const next = await getSession();
+      if (version !== sessionVersion.current) return { status: 'unauthorized' };
       setSession(next);
       if (next.status === 'authorized' && next.user) saveUser(next.user);
       else clearUser();
       return next;
     } catch (error) {
+      if (version !== sessionVersion.current) return { status: 'unauthorized' };
       clearUser();
       const next = { status: 'unauthorized', error: error.message };
       setSession(next);
       return next;
     }
+  }, []);
+
+  const logout = useCallback(async () => {
+    await logoutRequest();
+    sessionVersion.current++;
+    clearUser();
+    setSession({ status: 'unauthorized' });
   }, []);
 
   useEffect(() => {
@@ -87,7 +98,7 @@ export default function App() {
         path="/profile"
         element={
           <ProtectedRoute session={session}>
-            <ProfilePage refreshSession={refreshSession} />
+            <ProfilePage refreshSession={refreshSession} onLogout={logout} />
           </ProtectedRoute>
         }
       />

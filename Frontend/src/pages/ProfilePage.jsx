@@ -1,5 +1,5 @@
-import { ArrowLeft, CalendarDays, Check, Mail, PencilLine, RefreshCw, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowLeft, CalendarDays, Check, LogOut, Mail, PencilLine, RefreshCw, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getProfile, updateProfile } from '../api/http';
 import Avatar from '../components/Avatar';
@@ -9,6 +9,7 @@ import ProfileBalance from '../components/ProfileBalance';
 import Sidebar from '../components/Sidebar';
 import { getStoredUser, saveUser } from '../utils/session';
 import { getProfileError } from '../utils/profileErrors';
+import { getRequestError } from '../utils/requestErrors';
 
 // Те же правила, что на сервере: сервер всё равно проверит, а здесь —
 // чтобы сразу подсказать пользователю, не отправляя запрос.
@@ -41,7 +42,7 @@ function formatDate(value) {
     : date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export default function ProfilePage({ refreshSession }) {
+export default function ProfilePage({ refreshSession, onLogout }) {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -53,6 +54,24 @@ export default function ProfilePage({ refreshSession }) {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const logoutInFlight = useRef(false);
+
+  async function logout() {
+    if (logoutInFlight.current || saving) return;
+    logoutInFlight.current = true;
+    setLoggingOut(true);
+    setLogoutError('');
+    try {
+      await onLogout();
+    } catch (err) {
+      setLogoutError(getRequestError(err, 'Не удалось выйти из аккаунта. Попробуйте ещё раз.'));
+    } finally {
+      logoutInFlight.current = false;
+      setLoggingOut(false);
+    }
+  }
 
   async function handleUnauthorized(err) {
     if (err?.status !== 401) return false;
@@ -101,7 +120,7 @@ export default function ProfilePage({ refreshSession }) {
 
   async function save(event) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || logoutInFlight.current) return;
 
     const validationError = validate(username, bio);
     if (validationError) {
@@ -154,7 +173,12 @@ export default function ProfilePage({ refreshSession }) {
             <span className="eyebrow">Личный кабинет</span>
             <h1>Профиль</h1>
           </div>
+          <button className="secondary-button danger" type="button" disabled={loggingOut || saving} onClick={logout}>
+            <LogOut size={17} /> {loggingOut ? 'Выходим…' : 'Выйти из аккаунта'}
+          </button>
         </header>
+
+        {logoutError && <div className="error-message" role="alert">{logoutError}</div>}
 
         {loading && <div className="empty-state"><div className="loader" /><h2>Загружаем профиль</h2></div>}
 
