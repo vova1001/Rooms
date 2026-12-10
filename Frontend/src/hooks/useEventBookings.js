@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getMyBookings, getMyEvents, joinEvent } from '../api/http';
+import { getErrorMessage, getRequestError } from '../utils/requestErrors';
 
 const joinErrors = {
-  'already booked': 'Вы уже отправили заявку на это мероприятие.',
+  'already booked': 'У вас уже есть запись на это мероприятие. Проверьте её статус в профиле.',
   'event already started': 'Мероприятие уже началось. Запись закрыта.',
   'no seats left': 'Свободных мест больше нет.',
   'event not found': 'Мероприятие больше недоступно.',
-  'internal error': 'Не удалось отправить заявку. Попробуйте ещё раз.',
 };
 
 export default function useEventBookings(refreshSession) {
@@ -35,7 +35,7 @@ export default function useEventBookings(refreshSession) {
     } catch (err) {
       if (!active.current || requestVersion !== version.current) return;
       if (err.status === 401) await refreshSession();
-      if (active.current && requestVersion === version.current) setLoadError('Не удалось проверить ваши заявки и мероприятия. Повторите загрузку перед записью.');
+      if (active.current && requestVersion === version.current) setLoadError('Не удалось проверить ваши записи и мероприятия. Повторите загрузку перед записью.');
     } finally {
       if (reloadInFlight.current === requestVersion) reloadInFlight.current = null;
       if (active.current && requestVersion === version.current) setLoading(false);
@@ -67,12 +67,13 @@ export default function useEventBookings(refreshSession) {
       version.current++;
       setLoading(false);
       setBookings((current) => ({ ...current, [event.id]: booking }));
+      return booking;
     } catch (err) {
       if (!active.current) return;
       if (err.status === 401) await refreshSession();
       if (!active.current) return;
-      const message = typeof err.data === 'string' ? err.data.trim() : err.message.trim();
-      setErrors((current) => ({ ...current, [event.id]: joinErrors[message] || 'Не удалось отправить заявку. Проверьте соединение и попробуйте ещё раз.' }));
+      const fallback = event.is_free ? 'Не удалось отправить заявку. Попробуйте ещё раз.' : 'Не удалось оформить тестовую покупку. Попробуйте ещё раз.';
+      setErrors((current) => ({ ...current, [event.id]: joinErrors[getErrorMessage(err)] || getRequestError(err, fallback) }));
       if (err.status === 409) await reload();
     } finally {
       inFlight.current.delete(event.id);
