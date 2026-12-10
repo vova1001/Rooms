@@ -8,6 +8,7 @@ import OrganizerEvents from '../components/OrganizerEvents';
 import ProfileBalance from '../components/ProfileBalance';
 import Sidebar from '../components/Sidebar';
 import { getStoredUser, saveUser } from '../utils/session';
+import { getProfileError } from '../utils/profileErrors';
 
 // Те же правила, что на сервере: сервер всё равно проверит, а здесь —
 // чтобы сразу подсказать пользователю, не отправляя запрос.
@@ -69,7 +70,7 @@ export default function ProfilePage({ refreshSession }) {
     try {
       setProfile(await getProfile());
     } catch (err) {
-      if (!(await handleUnauthorized(err))) setError(err.message || 'Не удалось загрузить профиль');
+      if (!(await handleUnauthorized(err))) setError(getProfileError(err, 'Не удалось загрузить профиль. Попробуйте ещё раз.'));
     } finally {
       setLoading(false);
     }
@@ -129,8 +130,7 @@ export default function ProfilePage({ refreshSession }) {
       setSaved(true);
     } catch (err) {
       if (!(await handleUnauthorized(err))) {
-        // Сервер отдаёт "validation error: ..." — показываем без технического префикса.
-        setFormError((err.message || 'Не удалось сохранить').replace(/^validation error:\s*/i, ''));
+        setFormError(getProfileError(err, 'Не удалось сохранить профиль. Попробуйте ещё раз.'));
       }
     } finally {
       setSaving(false);

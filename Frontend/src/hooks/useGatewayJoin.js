@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getChatError, getRoomConnectionError } from '../utils/chatErrors';
 
 const GATEWAY_WS = import.meta.env.VITE_GATEWAY_WS || 'wss://ws.hushh.site/ws';
 
@@ -58,13 +59,16 @@ export function useGatewayJoin({ roomId, user, enabled = true }) {
     };
     socket.onerror = () => {
       if (socketRef.current !== socket) return;
-      setError('Не удалось подключиться к Gateway');
+      setError(getRoomConnectionError());
       setStatus('error');
     };
     socket.onclose = () => {
       if (socketRef.current !== socket) return;
       // Старый сокет (после смены комнаты) не должен трогать состояние нового.
       if (socketRef.current === socket) setSocketOpen(false);
+      setLoadingOlder(false);
+      setError((current) => current || 'Соединение с комнатой прервано. Повторите подключение.');
+      setChatError('Связь с чатом потеряна. Повторите подключение к комнате.');
       setStatus((current) => (current === 'error' ? current : 'closed'));
     };
     socket.onmessage = (event) => {
@@ -86,14 +90,16 @@ export function useGatewayJoin({ roomId, user, enabled = true }) {
         }
         if (message.type === 'message.error') {
           console.warn('chat error:', message.error);
-          setChatError(message.error || 'Ошибка чата');
+          setChatError(getChatError(message.error));
           setLoadingOlder(false);
           return;
         }
 
         // --- служебные события комнаты ---
-        if (message.type === 'error') {
-          throw new Error(message.message || message.error || 'Gateway вернул ошибку');
+        if (message.type === 'error' || message.err) {
+          setError(getRoomConnectionError(message.message || message.error || message.err));
+          setStatus('error');
+          return;
         }
         if (message.type === 'joined') {
           const data = message.data || message;
@@ -105,7 +111,7 @@ export function useGatewayJoin({ roomId, user, enabled = true }) {
           setStatus('joined');
         }
       } catch (err) {
-        setError(err.message || 'Некорректный ответ Gateway');
+        setError('Не удалось обработать ответ комнаты. Повторите подключение.');
         setStatus('error');
       }
     };

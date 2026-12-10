@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { completeProfile, getAvatars, resolveApiAsset, unlockAvatars } from '../api/http';
 import Logo from '../components/Logo';
+import { getRequestError } from '../utils/requestErrors';
+import { getAvatarUnlockError, getRegistrationError } from '../utils/profileErrors';
 
 const SECRET_AVATAR_COUNT = 6;
 
@@ -96,11 +98,11 @@ export default function CreateUserPage({ session, refreshSession }) {
         if (publicAvatars[0]) {
           setSelectedAvatar(publicAvatars[0].url);
         } else if (normalized.length > 0) {
-          setAvatarError('Бэкенд вернул записи аватаров без публичных полей id/url.');
+          setAvatarError('Не удалось получить доступные аватары. Можно продолжить без аватара.');
         }
       } catch (err) {
         if (!active) return;
-        setAvatarError(err.message);
+        setAvatarError(getRequestError(err, 'Не удалось загрузить аватары. Можно продолжить без аватара.'));
       } finally {
         if (active) setAvatarsLoading(false);
       }
@@ -163,7 +165,7 @@ export default function CreateUserPage({ session, refreshSession }) {
       setUnlockOpen(false);
       setUnlockCode('');
     } catch (err) {
-      setUnlockError(err.message || 'Неверный код');
+      setUnlockError(getAvatarUnlockError(err));
     } finally {
       setUnlockLoading(false);
     }
@@ -179,11 +181,12 @@ export default function CreateUserPage({ session, refreshSession }) {
       await completeProfile(username, selectedAvatar);
       const next = await refreshSession();
       if (next.status !== 'authorized') {
-        throw new Error('Профиль создан, но auth-сессия не подтвердилась');
+        setError('Профиль создан, но не удалось подтвердить вход. Обновите страницу или войдите снова.');
+        return;
       }
       navigate('/', { replace: true });
     } catch (err) {
-      setError(err.message);
+      setError(getRegistrationError(err));
     } finally {
       setLoading(false);
     }
