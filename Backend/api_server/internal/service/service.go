@@ -209,6 +209,10 @@ func (s *PartService) CreateAuthSession(ctx context.Context, userId uuid.UUID) (
 	return token, nil
 }
 
+func (s *PartService) DeleteAuthSession(ctx context.Context, token string) error {
+	return s.sessions.DeleteAuth(ctx, token)
+}
+
 func (s *PartService) DeleteRegSession(ctx context.Context, token string) error {
 	return s.sessions.DeleteRegistration(ctx, token)
 }

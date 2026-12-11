@@ -57,6 +57,7 @@ func (h *PartHandler) RegisterRoutes(r *http.ServeMux) {
 	r.HandleFunc("POST /auth/email/send-code", h.SendCode)
 	r.HandleFunc("POST /auth/email/verify-code", h.VerifyCode)
 	r.HandleFunc("GET /auth/session", h.GetSession)
+	r.HandleFunc("POST /auth/logout", h.Logout)
 	r.HandleFunc("POST /create-user", h.CreateUser)
 	r.HandleFunc("GET /avatars", h.GetAvatars)
 	r.HandleFunc("GET /hi", h.Hi)
